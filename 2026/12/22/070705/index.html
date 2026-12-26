@@ -1,0 +1,722 @@
+<!doctype html><html lang=ja dir=ltr><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><meta name=description content="AIエージェントにアクセスログを集計させたら、502エラーを「1件もない」と答えた。集計の道具が全件を出し、AIに届いたのは先頭と末尾だけだった。既定で小さく出し、何件のうち何件かと残りの取り出し方を必ず告げる小さなRustのCLIに作り直す（出力の切り詰めと件数の明示）"><title>AIにアクセスログを集計させたら、502エラーを「1件もない」と答えた</title><link rel=canonical href=https://www.nqou.net/2026/12/22/070705/><link rel=stylesheet href=/scss/style.min.cafceab80bd9c57d34a3bee9b2e67b69b7a7589ed7125f09789bb7326211e718.css><meta property='og:title' content="AIにアクセスログを集計させたら、502エラーを「1件もない」と答えた"><meta property='og:description' content="AIエージェントにアクセスログを集計させたら、502エラーを「1件もない」と答えた。集計の道具が全件を出し、AIに届いたのは先頭と末尾だけだった。既定で小さく出し、何件のうち何件かと残りの取り出し方を必ず告げる小さなRustのCLIに作り直す（出力の切り詰めと件数の明示）"><meta property='og:url' content='https://www.nqou.net/2026/12/22/070705/'><meta property='og:site_name' content='設計パターンを疑え'><meta property='og:type' content='article'><meta property='article:section' content='Post'><meta property='article:tag' content='cli'><meta property='article:tag' content='coding-agent'><meta property='article:tag' content='rust'><meta property='article:tag' content='output-truncation'><meta property='article:tag' content='context-overflow'><meta property='article:tag' content='stderr'><meta property='article:tag' content='access-log'><meta property='article:tag' content='code-pedalsmith'><meta property='article:published_time' content='2026-12-22T07:07:05+09:00'><meta property='article:modified_time' content='2026-12-22T07:07:05+09:00'><meta property='og:image' content='https://www.nqou.net/public_images/2026/code-pedalsmith-small-default-output/header.webp'><meta name=twitter:site content="@nqounet"><meta name=twitter:creator content="@nqounet"><meta name=twitter:title content="AIにアクセスログを集計させたら、502エラーを「1件もない」と答えた"><meta name=twitter:description content="AIエージェントにアクセスログを集計させたら、502エラーを「1件もない」と答えた。集計の道具が全件を出し、AIに届いたのは先頭と末尾だけだった。既定で小さく出し、何件のうち何件かと残りの取り出し方を必ず告げる小さなRustのCLIに作り直す（出力の切り詰めと件数の明示）"><meta name=twitter:card content="summary_large_image"><meta name=twitter:image content='https://www.nqou.net/public_images/2026/code-pedalsmith-small-default-output/header.webp'><link rel="shortcut icon" href=/favicon.png><style>@import 'https://fonts.googleapis.com/css2?family=Noto+Sans+JP&display=swap';:root{--base-font-family:Arial,"Noto Sans JP",sans-serif}</style><link rel=stylesheet href=/css/linkcard.css><link rel=stylesheet href=/css/series-nav.css><script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3923446804785015" crossorigin=anonymous></script><script src=https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js defer></script><script defer>document.addEventListener("DOMContentLoaded",function(){try{typeof mermaid!="undefined"&&document.querySelector(".mermaid")&&mermaid.initialize({startOnLoad:!0,securityLevel:"strict"})}catch(e){console.warn("Mermaid failed to initialize:",e)}})</script><script async src="https://www.googletagmanager.com/gtag/js?id=G-E50H9ESN7E"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag("js",new Date),gtag("config","G-E50H9ESN7E")</script><script type=application/ld+json>{"@context":"https://schema.org","@type":"BlogPosting","author":{"@type":"Person","name":"若林信敬","url":"https://www.nqou.net/page/about/"},"dateModified":"2026-12-22T07:07:05+09:00","datePublished":"2026-12-22T07:07:05+09:00","description":"AIエージェントにアクセスログを集計させたら、502エラーを「1件もない」と答えた。集計の道具が全件を出し、AIに届いたのは先頭と末尾だけだった。既定で小さく出し、何件のうち何件かと残りの取り出し方を必ず告げる小さなRustのCLIに作り直す（出力の切り詰めと件数の明示）","headline":"AIにアクセスログを集計させたら、502エラーを「1件もない」と答えた","image":"https://www.nqou.net/public_images/2026/code-pedalsmith-small-default-output/header.webp","mainEntityOfPage":{"@id":"https://www.nqou.net/2026/12/22/070705/","@type":"WebPage"},"publisher":{"@type":"Organization","logo":{"@type":"ImageObject","url":"https://www.nqou.net/public_images/blog-nqounet-square.jpg"},"name":"設計パターンを疑え"}}</script></head><body class=article-page><script>(function(){const e="StackColorScheme";localStorage.getItem(e)||localStorage.setItem(e,"auto")})()</script><script>(function(){const t="StackColorScheme",e=localStorage.getItem(t),n=window.matchMedia("(prefers-color-scheme: dark)").matches===!0;e=="dark"||e==="auto"&&n?document.documentElement.dataset.scheme="dark":document.documentElement.dataset.scheme="light"})()</script><div class="container main-container flex on-phone--column extended"><aside class="sidebar left-sidebar sticky"><button class="hamburger hamburger--spin" type=button id=toggle-menu aria-label=メニューを開く・閉じる>
+<span class=hamburger-box><span class=hamburger-inner></span></span></button><header><figure class=site-avatar><a href=/><img src=/public_images/blog-nqounet-square.jpg width=300 height=300 class=site-logo loading=lazy alt=Avatar></a></figure><div class=site-meta><h1 class=site-name><a href=/>設計パターンを疑え</a></h1><h2 class=site-description>名前の嘘を暴き、意図で設計を語る</h2></div></header><ol class=menu-social><li><a href=https://github.com/nqounet target=_blank title=GitHub rel=me><svg class="icon icon-tabler icon-tabler-brand-github" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6.0 00-1.3-3.2 4.2 4.2.0 00-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3.0 00-6.2.0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2.0 00-.1 3.2A4.6 4.6.0 004 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg></a></li><li><a href=https://x.com/nqounet target=_blank title=X rel=me><svg class="icon icon-tabler icon-tabler-brand-twitter" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M22 4.01c-1 .49-1.98.689-3 .99-1.121-1.265-2.783-1.335-4.38-.737S11.977 6.323 12 8v1c-3.245.083-6.135-1.395-8-4 0 0-4.182 7.433 4 11-1.872 1.247-3.739 2.088-6 2 3.308 1.803 6.913 2.423 10.034 1.517 3.58-1.04 6.522-3.723 7.651-7.742a13.84 13.84.0 00.497-3.753C20.18 7.773 21.692 5.25 22 4.009z"/></svg></a></li></ol><ol class=menu id=main-menu><li><a href=/><svg class="icon icon-tabler icon-tabler-home" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><polyline points="5 12 3 12 12 3 21 12 19 12"/><path d="M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/><path d="M9 21v-6a2 2 0 012-2h2a2 2 0 012 2v6"/></svg>
+<span>Home</span></a></li><li><a href=/about/><svg class="icon icon-tabler icon-tabler-user" width="44" height="44" viewBox="0 0 24 24" stroke-width="1.5" stroke="#bababa" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><circle cx="12" cy="7" r="4"/><path d="M6 21v-2a4 4 0 014-4h4a4 4 0 014 4v2"/></svg>
+<span>About</span></a></li><li><a href=https://www.meetsource.work/#contact target=_blank><svg class="icon icon-tabler icon-tabler-messages" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><path d="M21 14l-3-3h-7a1 1 0 01-1-1V4a1 1 0 011-1h9a1 1 0 011 1v10"/><path d="M14 15v2a1 1 0 01-1 1H6l-3 3V11a1 1 0 011-1h2"/></svg>
+<span>お仕事のご依頼</span></a></li><li><a href=/series/><svg class="icon icon-tabler icon-tabler-hash" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><line x1="5" y1="9" x2="19" y2="9"/><line x1="5" y1="15" x2="19" y2="15"/><line x1="11" y1="4" x2="7" y2="20"/><line x1="17" y1="4" x2="13" y2="20"/></svg>
+<span>連載</span></a></li><li><a href=/archives/><svg class="icon icon-tabler icon-tabler-archive" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><rect x="3" y="4" width="18" height="4" rx="2"/><path d="M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
+<span>Archives</span></a></li><li><a href=/search/><svg class="icon icon-tabler icon-tabler-search" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><circle cx="10" cy="10" r="7"/><line x1="21" y1="21" x2="15" y2="15"/></svg>
+<span>Search</span></a></li><li><a href=/links/><svg class="icon icon-tabler icon-tabler-link" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><path d="M10 14a3.5 3.5.0 005 0l4-4a3.5 3.5.0 00-5-5l-.5.5"/><path d="M14 10a3.5 3.5.0 00-5 0l-4 4a3.5 3.5.0 005 5l.5-.5"/></svg>
+<span>Links</span></a></li><li><a href=/privacy-policy/><svg class="icon icon-tabler icon-tabler-shield-lock" width="44" height="44" viewBox="0 0 24 24" stroke-width="1.5" stroke="#bababa" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M12 3a12 12 0 008.5 3A12 12 0 0112 21 12 12 0 013.5 6 12 12 0 0012 3"/><path d="M11 11a1 1 0 102 0 1 1 0 10-2 0"/><path d="M12 12v2.5"/></svg>
+<span>プライバシーポリシー</span></a></li><li><a href=/contact/><svg class="icon icon-tabler icon-tabler-mail" width="44" height="44" viewBox="0 0 24 24" stroke-width="1.5" stroke="#bababa" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M3 7a2 2 0 012-2h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V7"/><path d="M3 7l9 6 9-6"/></svg>
+<span>お問い合わせ</span></a></li><li class=menu-bottom-section><ol class=menu><li id=dark-mode-toggle><svg class="icon icon-tabler icon-tabler-toggle-left" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><circle cx="8" cy="12" r="2"/><rect x="2" y="6" width="20" height="12" rx="6"/></svg>
+<svg class="icon icon-tabler icon-tabler-toggle-right" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><circle cx="16" cy="12" r="2"/><rect x="2" y="6" width="20" height="12" rx="6"/></svg>
+<span>ダークモード</span></li></ol></li></ol></aside><aside class="sidebar right-sidebar sticky"><section class="widget archives"><div class=widget-icon><svg class="icon icon-tabler icon-tabler-hash" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><line x1="5" y1="9" x2="19" y2="9"/><line x1="5" y1="15" x2="19" y2="15"/><line x1="11" y1="4" x2="7" y2="20"/><line x1="17" y1="4" x2="13" y2="20"/></svg></div><h2 class="widget-title section-title">目次</h2><div class=widget--toc><nav id=TableOfContents><ol><li><a href=#踊り場の省略の印>踊り場の省略の印</a></li><li><a href=#届いたのは先頭と末尾>届いたのは先頭と末尾</a></li><li><a href=#出力の切り詰めと件数の明示>出力の切り詰めと件数の明示</a></li><li><a href=#22時のメール>22時のメール</a></li><li><a href=#裏蓋のシール>裏蓋のシール</a></li></ol></nav></div></section></aside><main class="main full-width"><article class="has-image main-article"><header class=article-header><div class=article-image><a href=/2026/12/22/070705/><img src=/public_images/2026/code-pedalsmith-small-default-output/header.webp loading=lazy alt="Featured image of post AIにアクセスログを集計させたら、502エラーを「1件もない」と答えた"></a></div><div class=article-details><header class=article-category><a href=/categories/tech/>Tech</a></header><div class=article-title-wrapper><h2 class=article-title><a href=/2026/12/22/070705/>AIにアクセスログを集計させたら、502エラーを「1件もない」と答えた</a></h2><h3 class=article-subtitle>AIエージェントにアクセスログを集計させたら、502エラーを「1件もない」と答えた。集計の道具が全件を出し、AIに届いたのは先頭と末尾だけだった。既定で小さく出し、何件のうち何件かと残りの取り出し方を必ず告げる小さなRustのCLIに作り直す（出力の切り詰めと件数の明示）</h3></div><footer class=article-time><div><svg class="icon icon-tabler icon-tabler-calendar-time" width="56" height="56" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><path d="M11.795 21H5a2 2 0 01-2-2V7a2 2 0 012-2h12a2 2 0 012 2v4"/><circle cx="18" cy="18" r="4"/><path d="M15 3v4"/><path d="M7 3v4"/><path d="M3 11h16"/><path d="M18 16.496V18l1 1"/></svg>
+<time class=article-time--published>2026-12-22</time></div><div><svg class="icon icon-tabler icon-tabler-clock" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+<time class=article-time--reading>読了時間: 26分</time></div></footer></div><div class=series-top-banner><span class=series-badge>連載</span>
+<a href=/2026/12/20/060705/ class=series-title>コードペダルスミス</a>
+<span class=series-count>（第3話 / 全8話）</span><div class=series-nav-links><a href=/2026/12/21/070705/ title=朝8時、AIに「今日は何日？」と訊いたら、昨日の日付が返ってきた>← 前の話</a><a href=/2026/12/20/060705/>目次</a><a href=/2026/12/23/070705/ title=AIに在庫表から発注リストを作らせたら、棚に20鉢ある植物まで発注しかけた>次の話 →</a></div></div></header><section class=article-content><h2 id=踊り場の省略の印>踊り場の省略の印</h2><p>AI エージェントにアクセスログを集計させたら、「502 を返しているリクエストは1件もない」と答えた。実際には、購入を終えた客の画面が、その 502 で落ちていた。AI が根拠にした集計の出力は、途中がまるごと省かれていた。その画面を俺が見せられたのは、ライブハウスの外階段の踊り場だった。土曜の夜のことだ。</p><p>21時半。下では2組目のバンドが演奏していて、キックの低い音が外壁から鉄の手すりへ伝わってくる。俺は潰した段ボールを3枚抱えて、工房の鉄の扉を背中で押し開けた。修理の済んだペダルが入っていた箱だ。外階段の下のごみ置き場まで運ぶ。</p><p>2階の工房は、エフェクターを作って直す店だ。エフェクターというのは、ギターの信号の通り道に置いて音色を変える、足で踏む箱のことだ。俺は平日は会社員で、週末だけここの店番をしている。</p><p>踊り場の段に、誰かが座っていた。膝にノート PC を載せていて、画面の光が顔の下半分だけを照らしている。開演前、1階の物販の机で Tシャツを畳んでいた人だ。顔を見たのはそのときだけで、話したことはない。</p><p>「すみません。上の、工房の方ですか」</p><p>「はい。店番ですけど」</p><p>「芦原といいます。少しだけ、画面を見てもらえませんか。自分の読み方が合ってるのか、確かめたくて」</p><p>芦原さんは PC をこちらへ傾けた。手は膝の上に残したままで、指先がキーボードの縁から離れない。俺は段ボールを踊り場の隅の壁に立てかけて、1段下にしゃがんだ。</p><p>開いていたのは、AI エージェントとの会話の画面だった。芦原さんの頼みは1行だ。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>logtally で今夜のアクセスログを集計して、購入のエラーの原因になりそうなものを探してください。
+</span></span></code></pre></td></tr></table></div></div><p>アクセスログは、Web サーバーが受けた要求を1件1行で書き残した記録だ。どのページを求められ、どんな結果を返したかが並ぶ。AI の答えは、その少し下にあった。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>logtally で今夜のログを集計しました。
+</span></span><span class=line><span class=cl>502 を返しているリクエストは1件もありません。
+</span></span><span class=line><span class=cl>エラーは 404 が中心で、/wp-login.php などへのボットのアクセスです。
+</span></span><span class=line><span class=cl>アプリケーションの不具合ではなく、決済代行サービス側の問題の可能性があります。
+</span></span></code></pre></td></tr></table></div></div><p>「この答えの上の、畳まれてるところを開くと」</p><p>芦原さんがクリックすると、AI が呼んだ <code>logtally</code> の出力が広がった。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>scanned 5,000 lines...
+</span></span><span class=line><span class=cl>scanned 10,000 lines...
+</span></span><span class=line><span class=cl>scanned 15,000 lines...
+</span></span><span class=line><span class=cl>scanned 20,000 lines...
+</span></span></code></pre></td></tr></table></div></div><p>芦原さんがスクロールしても、しばらくはこの行しか出てこない。やがて、件数の多いパスの行が何十行か並んだ。その下に、形の違う1行が挟まっている。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>…144,997 chars truncated…
+</span></span></code></pre></td></tr></table></div></div><p>その下は、また別の行の並びだった。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>      1  /wp-includes/js/probe-217.js  [404:1]
+</span></span><span class=line><span class=cl>      1  /wp-includes/js/probe-220.js  [404:1]
+</span></span><span class=line><span class=cl>      1  /wp-includes/js/probe-223.js  [404:1]
+</span></span></code></pre></td></tr></table></div></div><p>「この真ん中の行、何文字か省いた、っていう意味ですよね」</p><p>芦原さんの指が、省略の印の上で止まった。</p><p>「そうだと思います。14万5,000字くらいを、AI に見せる前に省いた、っていう印です」</p><p>印の形は、エージェントによって違う。省くこと自体は、長い出力を受け取ったエージェントがよくやる。この画面のエージェントは、先頭と末尾を残して、中ほどを省いていた。</p><p>俺はもう一度、AI の答えを読んだ。「502 を返しているリクエストは1件もありません」。見た範囲では、とは書いていない。言い切っている。</p><p>この言い切り方を、俺は会社で毎日見ている。俺が見てきた限り、AI は、見えた範囲を全体のように書くことがある。「見えた範囲では」の断りは付かない。画面に残っているのは、先頭の進捗の行と何十行かのパスと、末尾のボットの行だけだ。AI の「1件もない」の根拠は、たぶんこの両端しかない。</p><p>502 は、HTTP のステータスの1つだ。サーバーが受けた要求を、さらに奥の別のサーバーへ渡したのに、まともな返事が戻ってこなかったことを示す。404 は、求められたページが無かったことを示す。</p><p>「芦原さん。これ、何を探してたんですか」</p><p>芦原さんは、PC を膝の上で少し引き寄せた。</p><p>「チケットの販売サイトをやってるんです。インディーのフェスで、年に1回、来年の夏に。下の、今出てるバンドも出るので、今夜は物販を手伝いに来てて」</p><p>キックの音が、ひとしきり速くなった。芦原さんは一度だけ階段の下を見た。</p><p>「今夜20時に、先行販売を始めました。21時過ぎに、問い合わせが3件来たんです。決済は済んだのに、チケットのメールが届かない、って。明日の朝10時には一般販売が始まります。それまでに原因を見つけて、3人にはチケットを送りたい」</p><p>「それで、AI に <code>logtally</code> を」</p><p>「はい。<code>logtally</code> は、2年前に自分で書いた集計の道具です。ログを読んで、パスごとの件数とステータスの内訳を、多い順に全部出します。ずっと、それで困らなかった」</p><p>芦原さんは一度口を閉じ、画面の AI の答えに目を戻した。</p><p>「だから、道具を疑う前に、AI の読み方を疑いたいんです」</p><p>俺には、それが筋の通った順番に聞こえた。2年使ってきた道具を、今夜いきなり疑う理由は無い。</p><p>「道具は悪くないと思います。AI のほうが、勝手に途中を省いたんです。省かせずに、全部読ませればいい」</p><p>芦原さんは頷いた。頷いてから、俺を見た。</p><p>「全部って、どうやって読ませるんですか」</p><p>俺は答えようとして、何も出てこなかった。上限を上げる設定があるのか。分けて読ませる頼み方があるのか。どれも、今この場で確かだと言えるものではない。</p><p>「……すみません。2階に、こういうのを見るのが得意なのがいます。PC、お借りしていいですか」</p><p>芦原さんは PC を閉じずに、そのまま俺に渡した。段ボールは、踊り場の隅に立てかけたままにした。</p><h2 id=届いたのは先頭と末尾>届いたのは先頭と末尾</h2><p>工房に戻って鉄の扉を引くと、2組目のバンドの音が壁の向こうへ退いた。奏は作業台で、自分の端末に向かっている。画面では、自分の仕事のビルドが長々と流れていた。こては台に戻っていて、ヘッドホンは首にかかっている。ビルドのログが流れるたびに、前髪のマゼンタのクリップの上で光がちらついた。</p><p>奏はこの工房でペダルを組んでいるが、稼ぎの柱は Rust で書くプログラムのほうだ。AI に呼ばせる小箱のような道具の相談も、この作業台で引き受けている。</p><p>俺は芦原さんの PC を、奏の端末の横に置いた。説明はしない。奏は、ビルドの流れる自分の画面から、芦原さんの画面へ目を移した。省略の印のところで、目が一度止まる。</p><p>奏は何も訊かなかった。後から入ってきた芦原さんに会釈をして、口を開いた。</p><p>「芦原さん。今夜のログと、<code>logtally</code> を、こっちの端末に移してもらえますか」</p><p>芦原さんが PC を操作して、ファイルを2つ送った。奏は、自分の端末で <code>logtally</code> を走らせ、出力をそのままファイルに落とした。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-bash data-lang=bash><span class=line><span class=cl>logtally access.log &gt; out.txt
+</span></span></code></pre></td></tr></table></div></div><p>画面には何も出ない。数秒して、プロンプトが戻ってきた。</p><p>「この画面のエージェントは、先頭と末尾を残して、中ほどを省いてます。AI に届いたのが何だったか、作り直します」</p><p>奏はそう言って、ファイルの先頭の5,000字を出した。字数は、印の数字から見当をつけたものらしい。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-bash data-lang=bash><span class=line><span class=cl>head -c <span class=m>5000</span> out.txt
+</span></span></code></pre></td></tr></table></div></div><p>画面が、<code>scanned</code> の行で埋まった。5,000行ごとに1行出る、進捗の行だ。635,000行まで、127行続く。その後に、やっとパスの行が始まる。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span><span class=lnt>5
+</span><span class=lnt>6
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>scanned 625,000 lines...
+</span></span><span class=line><span class=cl>scanned 630,000 lines...
+</span></span><span class=line><span class=cl>scanned 635,000 lines...
+</span></span><span class=line><span class=cl> 80,000  /api/v1/events/poll  [200:62000 304:18000]
+</span></span><span class=line><span class=cl> 60,000  /api/v1/queue/status  [200:60000]
+</span></span><span class=line><span class=cl> 59,000  /static/app.js  [304:38000 200:21000]
+</span></span></code></pre></td></tr></table></div></div><p>1行は、件数、パス、ステータスごとの内訳の順に並ぶ。パスの行は47行で、48行目の途中で5,000字が尽きた。</p><p>続けて、奏は末尾の5,000字を出した。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-bash data-lang=bash><span class=line><span class=cl>tail -c <span class=m>5000</span> out.txt
+</span></span></code></pre></td></tr></table></div></div><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>eadme.txt  [404:1]
+</span></span><span class=line><span class=cl>      1  /wp-content/plugins/pl-147/readme.txt  [404:1]
+</span></span><span class=line><span class=cl>      1  /wp-content/plugins/pl-150/readme.txt  [404:1]
+</span></span></code></pre></td></tr></table></div></div><p>1行目は、前の行の途中から始まっている。その下に、件数1の行が100行ほど並ぶ。パスは全部 <code>/wp-content/</code> か <code>/wp-includes/</code> で始まり、ステータスはどれも 404 だ。WordPress の弱いところを探して回るボットの足跡だ。</p><p>AI の答えにあった「404 が中心で、ボットのアクセス」は、この末尾の窓をそのまま言い表していた。</p><p>奏は、ファイル全体から 502 を含む行を数えた。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-bash data-lang=bash><span class=line><span class=cl>grep -c <span class=m>502</span> out.txt
+</span></span></code></pre></td></tr></table></div></div><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>41
+</span></span></code></pre></td></tr></table></div></div><p>続けて、行番号つきで出す。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-bash data-lang=bash><span class=line><span class=cl>grep -n <span class=m>502</span> out.txt
+</span></span></code></pre></td></tr></table></div></div><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>894:      4  /checkout/complete/ORD-413011  [200:2 502:2]
+</span></span><span class=line><span class=cl>903:      4  /checkout/complete/ORD-413427  [200:2 502:2]
+</span></span><span class=line><span class=cl>908:      4  /checkout/complete/ORD-413592  [200:3 502:1]
+</span></span></code></pre></td></tr></table></div></div><p>41行は全部、先頭の窓と末尾の窓の間に挟まっていた。先頭の窓が届いたのは174行目まで、末尾の窓は3,311行目からで、41行の最後は3,178行目だ。パスには注文番号が入っていて、件数は1から4。</p><p>AI に届いた2つの窓と、502 の41行の位置を、1枚に並べてみた。</p><p><img src=/public_images/2026/code-pedalsmith-small-default-output/infographic_1.svg loading=lazy alt="logtally の出力154,997字のうち、AI に届いたのは先頭の5,000字（進捗127行と、174行目までのパス47行）と、末尾の5,000字（3,311行目からのボットの404の行）だけ。502 の41行は894〜3,178行目にあり、省略された144,997字に含まれて AI に届かなかった"></p><p>AI が読めたのは、両端の窓だけだった。41行は、どちらの窓にも1行も掛かっていない。</p><p>奏は最後に、ファイルの最終行を1行だけ出した。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-bash data-lang=bash><span class=line><span class=cl>tail -n <span class=m>1</span> out.txt
+</span></span></code></pre></td></tr></table></div></div><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>      1  /wp-includes/js/probe-223.js  [404:1]
+</span></span></code></pre></td></tr></table></div></div><p>それで終わりだった。誰も何も言わなかった。</p><p>芦原さんの指が、PC のキーの上で止まっていた。踊り場からここまで、ずっと縁に触れていた指だ。41という数を見ていた。問い合わせは3件だった。41は、3よりずっと多い。芦原さんは口を開きかけて、閉じた。</p><p>俺は、省略の印を思い出していた。<code>…144,997 chars truncated…</code>。AI の側から読むと、この印が言っているのは、何文字省いたかだけだ。</p><p>AI が見た先頭と末尾に、502 の行は1行も無い。それなら、AI にとって「502 は無い」は、見たものについては正しい。</p><p>「AI は嘘をついたわけじゃないんですね。渡されたものだけで答えた。渡し方が悪かったんです」</p><p>言いながら、俺はやっぱりそうだと思っていた。渡されたものが半端だったなら、全部渡せばいい。</p><p>奏が、<code>out.txt</code> を <code>less</code> で開いて、上下に送った。</p><p>「人が端末で使うなら、この作りで合ってるよ。集計に数秒かかっても、進捗が出るから待てる。全部出るから、<code>less</code> で 502 を探せる。芦原さんは2年、これで困らなかったんでしょ」</p><p>最後の一言は、芦原さんに向けていた。芦原さんは小さく頷いた。</p><p>「AI の側の上限を上げたら、全部届きますか。今夜は、道具を直してる時間が無いので」</p><p>奏は答える前に、ファイルの字数を数えた。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-bash data-lang=bash><span class=line><span class=cl>wc -c out.txt
+</span></span></code></pre></td></tr></table></div></div><p>154,997字。俺は頭の中で引き算をした。省略の印の144,997字に、先頭と末尾の5,000字ずつを足すと、ちょうどこの数になる。奏の見当は当たっていた。</p><p>「上限は、エージェントごと、設定ごとに違います。上げられるものもあります。でも、上げたら、呼ぶたびにこの15万字が AI の文脈を埋めます」</p><p>文脈は、コンテキストウィンドウともいう。AI が一度に読んで覚えていられる量のことだ。やりとりの文も、道具の出力も、全部がそこに積まれる。</p><p>芦原さんは自分の PC を引き寄せて、エージェントの設定の画面を開いた。上限の欄にカーソルを置く。数字を打ち込む前に、手が止まった。明日の一般販売の日にも、同じ集計を何度も呼ぶことになる。芦原さんは、何も変えずに設定の画面を閉じた。「……道具のほう、ですね」と小さく言った。</p><p>「なら、<code>grep 502</code> を付けて呼ぶように、AI に言っておけばよかったんですか」</p><p>「それは……」</p><p>答えかけて、俺は止まった。AI は 502 を探そうとしていなかった。見えた範囲に 502 が無かったから、探す理由が無かった。<code>grep 502</code> を付けるには、先に 502 を探すと決めていなければならない。</p><p>それは、俺が踊り場で勧めた直し方も同じだ。全部を読ませる。出力をファイルに落として、AI に読ませる。それでも、何を探せばいいかを知らない AI は、先頭から順に読むしかない。15万字を、上から。</p><p>じゃあ、見えなかったところに何があったのかを、AI はどこで知ればよかったんだ。</p><p>答えは出てこなかった。</p><p>芦原さんが、PC の右上の時計を見た。21時50分を過ぎている。</p><p>俺は迷っていた。出力は全部渡すのが筋だと、ずっと思ってきた。平日に作っている社内ツールに、社員ごとの権限を一覧にする CLI がある。全社員と全システムを掛け合わせて、数千行を出す。上長は、全部が出ることを、監査の安心材料として評価してくれている。隠さずに渡して、選ぶのは読み手でいい。それが誠実だと思ってきた。</p><p>でも、全部を渡した結果が「1件もない」だった。かといって、出す量を減らせば、今度は本当に隠すことになる。</p><p>少なくとも、進捗の行は要らない。あれは集計の結果じゃない。127行も、結果の前に積む理由は無い。</p><p>「奏。進捗だけ外して、残りは全部出す作りにできないか」</p><p>奏は俺に答えなかった。芦原さんのほうを向いた。</p><p>「芦原さん。<code>logtally</code> のソース、見せてもらえますか」</p><p>芦原さんは頷いて、リポジトリを開いた。</p><h2 id=出力の切り詰めと件数の明示>出力の切り詰めと件数の明示</h2><p><code>logtally</code> の本体は、短かった。<code>main</code> は、ファイルを開いて集計を呼び、結果を1行ずつ出すだけだ。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span><span class=lnt>5
+</span><span class=lnt>6
+</span><span class=lnt>7
+</span><span class=lnt>8
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-rust data-lang=rust><span class=line><span class=cl><span class=k>fn</span> <span class=nf>main</span><span class=p>()</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=n>path</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>std</span>::<span class=n>env</span>::<span class=n>args</span><span class=p>().</span><span class=n>nth</span><span class=p>(</span><span class=mi>1</span><span class=p>).</span><span class=n>expect</span><span class=p>(</span><span class=s>&#34;usage: logtally FILE&#34;</span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=n>file</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>File</span>::<span class=n>open</span><span class=p>(</span><span class=o>&amp;</span><span class=n>path</span><span class=p>).</span><span class=n>expect</span><span class=p>(</span><span class=s>&#34;cannot open FILE&#34;</span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=n>rows</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>tally</span><span class=p>(</span><span class=n>BufReader</span>::<span class=n>new</span><span class=p>(</span><span class=n>file</span><span class=p>),</span><span class=w> </span><span class=o>&amp;</span><span class=k>mut</span><span class=w> </span><span class=n>io</span>::<span class=n>stdout</span><span class=p>()).</span><span class=n>expect</span><span class=p>(</span><span class=s>&#34;cannot read FILE&#34;</span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>for</span><span class=w> </span><span class=n>row</span><span class=w> </span><span class=k>in</span><span class=w> </span><span class=o>&amp;</span><span class=n>rows</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=fm>println!</span><span class=p>(</span><span class=s>&#34;</span><span class=si>{}</span><span class=s>&#34;</span><span class=p>,</span><span class=w> </span><span class=n>format_row</span><span class=p>(</span><span class=n>row</span><span class=p>));</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span></code></pre></td></tr></table></div></div><p><code>tally</code> がログを数える関数で、2つ目の引数が進捗の出し先になる。ここに <code>io::stdout()</code>、つまり標準出力が渡されている。だから進捗の行が、結果と同じ出力に混ざる。<code>println!</code> は、標準出力へ1行書いて改行するマクロだ。<code>expect</code> は、失敗したらその文を出して止まれ、という印になる。</p><p>数える側の <code>tally</code> は、別のクレートに分けてあった。Rust では、ひとまとまりのパッケージをクレートと呼ぶ。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span><span class=lnt>5
+</span><span class=lnt>6
+</span><span class=lnt>7
+</span><span class=lnt>8
+</span><span class=lnt>9
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-rust data-lang=rust><span class=line><span class=cl><span class=k>pub</span><span class=w> </span><span class=k>fn</span> <span class=nf>tally</span><span class=o>&lt;</span><span class=n>R</span>: <span class=nc>BufRead</span><span class=o>&gt;</span><span class=p>(</span><span class=n>reader</span>: <span class=nc>R</span><span class=p>,</span><span class=w> </span><span class=n>progress</span>: <span class=kp>&amp;</span><span class=nc>mut</span><span class=w> </span><span class=k>dyn</span><span class=w> </span><span class=n>Write</span><span class=p>)</span><span class=w> </span>-&gt; <span class=nc>io</span>::<span class=nb>Result</span><span class=o>&lt;</span><span class=nb>Vec</span><span class=o>&lt;</span><span class=n>Row</span><span class=o>&gt;&gt;</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=k>mut</span><span class=w> </span><span class=n>by_path</span>: <span class=nc>HashMap</span><span class=o>&lt;</span><span class=nb>String</span><span class=p>,</span><span class=w> </span><span class=n>BTreeMap</span><span class=o>&lt;</span><span class=kt>u16</span><span class=p>,</span><span class=w> </span><span class=kt>u64</span><span class=o>&gt;&gt;</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>HashMap</span>::<span class=n>new</span><span class=p>();</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=k>mut</span><span class=w> </span><span class=n>lines</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=mi>0</span><span class=k>u64</span><span class=p>;</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>for</span><span class=w> </span><span class=n>line</span><span class=w> </span><span class=k>in</span><span class=w> </span><span class=n>reader</span><span class=p>.</span><span class=n>split</span><span class=p>(</span><span class=sa>b</span><span class=sc>&#39;\n&#39;</span><span class=p>)</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=kd>let</span><span class=w> </span><span class=n>line</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=nb>String</span>::<span class=n>from_utf8_lossy</span><span class=p>(</span><span class=o>&amp;</span><span class=n>line</span><span class=o>?</span><span class=p>).</span><span class=n>into_owned</span><span class=p>();</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=n>lines</span><span class=w> </span><span class=o>+=</span><span class=w> </span><span class=mi>1</span><span class=p>;</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=k>if</span><span class=w> </span><span class=n>lines</span><span class=w> </span><span class=o>%</span><span class=w> </span><span class=mi>5_000</span><span class=w> </span><span class=o>==</span><span class=w> </span><span class=mi>0</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=kd>let</span><span class=w> </span><span class=n>_</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=fm>writeln!</span><span class=p>(</span><span class=n>progress</span><span class=p>,</span><span class=w> </span><span class=s>&#34;scanned {} lines...&#34;</span><span class=p>,</span><span class=w> </span><span class=n>group</span><span class=p>(</span><span class=n>lines</span><span class=p>));</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>}</span><span class=w>
+</span></span></span></code></pre></td></tr></table></div></div><p>5,000行ごとに、<code>progress</code> へ1行書く。<code>progress</code> は <code>dyn Write</code>、書き込める先なら何でも受ける型だ。どこへ出すかは、呼ぶ側が決める。数えるところには手を入れずに、出し先だけ替えられる。</p><p>奏は、新しいファイルに最初の版を書いた。手は止まらなかった。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span><span class=lnt>12
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-rust data-lang=rust><span class=line><span class=cl><span class=k>use</span><span class=w> </span><span class=n>logtally_core</span>::<span class=p>{</span><span class=n>format_row</span><span class=p>,</span><span class=w> </span><span class=n>tally</span><span class=p>};</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=k>use</span><span class=w> </span><span class=n>std</span>::<span class=n>fs</span>::<span class=n>File</span><span class=p>;</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=k>use</span><span class=w> </span><span class=n>std</span>::<span class=n>io</span>::<span class=p>{</span><span class=bp>self</span><span class=p>,</span><span class=w> </span><span class=n>BufReader</span><span class=p>};</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=k>fn</span> <span class=nf>main</span><span class=p>()</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=n>path</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>std</span>::<span class=n>env</span>::<span class=n>args</span><span class=p>().</span><span class=n>nth</span><span class=p>(</span><span class=mi>1</span><span class=p>).</span><span class=n>expect</span><span class=p>(</span><span class=s>&#34;usage: logtally FILE&#34;</span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=n>file</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>File</span>::<span class=n>open</span><span class=p>(</span><span class=o>&amp;</span><span class=n>path</span><span class=p>).</span><span class=n>expect</span><span class=p>(</span><span class=s>&#34;cannot open FILE&#34;</span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=n>rows</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>tally</span><span class=p>(</span><span class=n>BufReader</span>::<span class=n>new</span><span class=p>(</span><span class=n>file</span><span class=p>),</span><span class=w> </span><span class=o>&amp;</span><span class=k>mut</span><span class=w> </span><span class=n>io</span>::<span class=n>stderr</span><span class=p>()).</span><span class=n>expect</span><span class=p>(</span><span class=s>&#34;cannot read FILE&#34;</span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>for</span><span class=w> </span><span class=n>row</span><span class=w> </span><span class=k>in</span><span class=w> </span><span class=n>rows</span><span class=p>.</span><span class=n>iter</span><span class=p>().</span><span class=n>take</span><span class=p>(</span><span class=mi>20</span><span class=p>)</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=fm>println!</span><span class=p>(</span><span class=s>&#34;</span><span class=si>{}</span><span class=s>&#34;</span><span class=p>,</span><span class=w> </span><span class=n>format_row</span><span class=p>(</span><span class=n>row</span><span class=p>));</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span></code></pre></td></tr></table></div></div><p>違うのは2か所だ。進捗の出し先が <code>io::stderr()</code> に替わった。結果は <code>take(20)</code> で、先頭の20件だけになった。</p><p>走らせると、進捗の行が流れたあと、結果は20行だけだった。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span><span class=lnt>12
+</span><span class=lnt>13
+</span><span class=lnt>14
+</span><span class=lnt>15
+</span><span class=lnt>16
+</span><span class=lnt>17
+</span><span class=lnt>18
+</span><span class=lnt>19
+</span><span class=lnt>20
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl> 80,000  /api/v1/events/poll  [200:62000 304:18000]
+</span></span><span class=line><span class=cl> 60,000  /api/v1/queue/status  [200:60000]
+</span></span><span class=line><span class=cl> 59,000  /static/app.js  [304:38000 200:21000]
+</span></span><span class=line><span class=cl> 58,000  /  [200:52000 304:6000]
+</span></span><span class=line><span class=cl> 46,000  /events  [200:41000 304:5000]
+</span></span><span class=line><span class=cl> 26,000  /static/app.css  [304:17000 200:9000]
+</span></span><span class=line><span class=cl> 17,000  /static/logo.svg  [304:14000 200:3000]
+</span></span><span class=line><span class=cl> 15,200  /api/v1/cart  [200:15200]
+</span></span><span class=line><span class=cl> 13,000  /static/hero.webp  [304:9000 200:4000]
+</span></span><span class=line><span class=cl> 12,400  /tickets  [200:12400]
+</span></span><span class=line><span class=cl> 11,600  /favicon.ico  [304:6400 200:5200]
+</span></span><span class=line><span class=cl> 10,400  /login  [200:9800 301:600]
+</span></span><span class=line><span class=cl>  7,600  /cart  [200:7600]
+</span></span><span class=line><span class=cl>  6,900  /checkout  [200:6900]
+</span></span><span class=line><span class=cl>  3,100  /apple-touch-icon.png  [404:3100]
+</span></span><span class=line><span class=cl>  2,300  /wp-login.php  [404:2300]
+</span></span><span class=line><span class=cl>  1,800  /robots.txt  [200:1800]
+</span></span><span class=line><span class=cl>  1,500  /xmlrpc.php  [404:1500]
+</span></span><span class=line><span class=cl>    900  /.env  [404:900]
+</span></span><span class=line><span class=cl>    739  /events/203  [200:616 304:123]
+</span></span></code></pre></td></tr></table></div></div><p>結果は画面1つに収まっている。進捗だけ外す、という俺の案は、半分だけ通っていた。残りは全部出す、のほうは、黙って退けられている。</p><p>俺の目は、20行の下の、何も無いところへ行った。その下に、まだ3,265のパスがある。それを出さないのは、隠すことにならないか。喉まで出かかったが、口には出さなかった。代わりに、もう1つの引っかかりを言った。</p><p>「進捗を標準エラー出力に回しても、エージェントには届くぞ。あいつら、標準出力と標準エラー出力をまとめて読むから」</p><p>標準出力は、コマンドが結果を書き出す口だ。標準エラー出力は、結果とは分けて、警告や失敗の知らせを流すためのもう1本の口だ。人が端末で見ると、どちらも同じ画面に出る。コマンドを走らせた AI エージェントも、2つを1つの結果にまとめて受け取ることが多い。毎日使っていれば、結果の中に警告の文が混ざって返ってくるのを、何度も見る。</p><p>奏は頷いた。</p><p>「うん。だから、進捗は端末のときだけ出す。コードは後でまとめて見せる」</p><p>端末、つまり TTY は、人がキーボードと画面でつないでいる入出力の先のことだ。プログラムは、自分の出力の先が TTY かどうかを調べられる。俺が手元で試した範囲では、エージェントがコマンドを走らせるとき、出力の先は TTY ではなかった。</p><p>芦原さんは、20行をしばらく見ていた。それから、首を横に振った。</p><p>「これだと、502 は出ません」</p><p>芦原さんの指が、画面を軽く叩いた。</p><p>「502 が出てるのは、購入完了のページです。1つの注文で、多くても数回しか呼ばれない。お客さんが再読み込みする回数ですから。上位20件には、絶対に入りません。これを AI に渡したら、また『1件もない』って言います」</p><p>声は荒くなかった。ただ、指は画面から離れなかった。</p><p>奏は、20行と芦原さんの指を見比べた。</p><p>「外しすぎました」</p><p>それだけ言って、奏はキーボードに戻った。何を足すとは言わない。俺は、奏の指が <code>main.rs</code> の後半に行を足していくのを見ていた。</p><p>奏がもう一度走らせた。20行の下に、1行増えていた。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span><span class=lnt>12
+</span><span class=lnt>13
+</span><span class=lnt>14
+</span><span class=lnt>15
+</span><span class=lnt>16
+</span><span class=lnt>17
+</span><span class=lnt>18
+</span><span class=lnt>19
+</span><span class=lnt>20
+</span><span class=lnt>21
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl> 80,000  /api/v1/events/poll  [200:62000 304:18000]
+</span></span><span class=line><span class=cl> 60,000  /api/v1/queue/status  [200:60000]
+</span></span><span class=line><span class=cl> 59,000  /static/app.js  [304:38000 200:21000]
+</span></span><span class=line><span class=cl> 58,000  /  [200:52000 304:6000]
+</span></span><span class=line><span class=cl> 46,000  /events  [200:41000 304:5000]
+</span></span><span class=line><span class=cl> 26,000  /static/app.css  [304:17000 200:9000]
+</span></span><span class=line><span class=cl> 17,000  /static/logo.svg  [304:14000 200:3000]
+</span></span><span class=line><span class=cl> 15,200  /api/v1/cart  [200:15200]
+</span></span><span class=line><span class=cl> 13,000  /static/hero.webp  [304:9000 200:4000]
+</span></span><span class=line><span class=cl> 12,400  /tickets  [200:12400]
+</span></span><span class=line><span class=cl> 11,600  /favicon.ico  [304:6400 200:5200]
+</span></span><span class=line><span class=cl> 10,400  /login  [200:9800 301:600]
+</span></span><span class=line><span class=cl>  7,600  /cart  [200:7600]
+</span></span><span class=line><span class=cl>  6,900  /checkout  [200:6900]
+</span></span><span class=line><span class=cl>  3,100  /apple-touch-icon.png  [404:3100]
+</span></span><span class=line><span class=cl>  2,300  /wp-login.php  [404:2300]
+</span></span><span class=line><span class=cl>  1,800  /robots.txt  [200:1800]
+</span></span><span class=line><span class=cl>  1,500  /xmlrpc.php  [404:1500]
+</span></span><span class=line><span class=cl>    900  /.env  [404:900]
+</span></span><span class=line><span class=cl>    739  /events/203  [200:616 304:123]
+</span></span><span class=line><span class=cl>showing 20 of 3,285 paths | status: 200=491,554 301=600 304=134,419 404=8,445 502=55 | narrow: --status 502, --limit N, --all
+</span></span></code></pre></td></tr></table></div></div><p>最後の行の真ん中に、<code>502=55</code> があった。</p><p>その6文字に、俺の目は貼りついた。</p><p>20行しか無い出力の最後に、502 の件数が出ている。全件を出したとき、AI はこの数を一度も見なかった。15万字のどこにも、502 が全部で何件かを書いた行は無かった。3,285のパスの行は全部あった。それなのに、全部で何があるのかは、どこにも書いていなかった。</p><p>全部を出すことと、全部を告げることは、違う。</p><p>告げるのは、何件のうちの何件を見せているか、だ。それと、見せていない残りに何があるか。この1行は、その両方を言っている。3,285のうちの20件。全体では 200 が491,554件で、502 が55件。そして、残りの取り出し方。</p><p>出力は短くなったのに、真実はこっちのほうが多い。</p><p>権限一覧の CLI のことを考えた。数千行が全部出るから安心、と言われてきた。でも、その数千行が全部で何件なのかを、誰も数えていない。全部出ているかどうかを、誰も確かめられない。安心していたのは、量のほうにだった。</p><p>「奏、この最後の行が、答えなんだな」</p><p>「うん」</p><p>奏は、最終行の頭を指で押さえた。</p><p>「出力の切り詰めと件数の明示。既定で出す量に上限を決める。切ったときは、何件のうちの何件を出したか、残りに何があるか、残りをどう取り出すか。この3つを、出力の中で必ず言う」</p><p>Anthropic は、<a class=link href=https://www.anthropic.com/engineering/writing-tools-for-agents target=_blank rel=noopener>AI エージェント向けの道具の書き方を書いた記事</a>を出している。その中で、文脈を大量に使いかねない応答には、既定値のある絞り込みや切り詰めを入れるよう勧めている。切り詰めるなら、役に立つ指示でエージェントを次の手へ導くように、とも書いている。奏の最終行の <code>narrow:</code> は、その導く部分に当たる。</p><p>「芦原さんの AI に、これを呼ばせてみましょう」</p><p>奏が新しい <code>logtally</code> を芦原さんの PC に移した。芦原さんは、AI に同じ頼みをもう一度出した。AI は <code>logtally access.log</code> を呼んで、21行を受け取った。答えを書く前に、もう1回呼んでいる。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-bash data-lang=bash><span class=line><span class=cl>logtally --status <span class=m>502</span> access.log
+</span></span></code></pre></td></tr></table></div></div><p>最終行の <code>narrow:</code> にあった例を、そのまま使っていた。返ってきた出力は、こうだ。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span><span class=lnt>12
+</span><span class=lnt>13
+</span><span class=lnt>14
+</span><span class=lnt>15
+</span><span class=lnt>16
+</span><span class=lnt>17
+</span><span class=lnt>18
+</span><span class=lnt>19
+</span><span class=lnt>20
+</span><span class=lnt>21
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>      4  /checkout/complete/ORD-413011  [200:2 502:2]
+</span></span><span class=line><span class=cl>      4  /checkout/complete/ORD-413427  [200:2 502:2]
+</span></span><span class=line><span class=cl>      4  /checkout/complete/ORD-413592  [200:3 502:1]
+</span></span><span class=line><span class=cl>      4  /checkout/complete/ORD-416306  [200:2 502:2]
+</span></span><span class=line><span class=cl>      3  /checkout/complete/ORD-410560  [200:2 502:1]
+</span></span><span class=line><span class=cl>      3  /checkout/complete/ORD-410641  [502:2 200:1]
+</span></span><span class=line><span class=cl>      3  /checkout/complete/ORD-411214  [502:2 200:1]
+</span></span><span class=line><span class=cl>      3  /checkout/complete/ORD-411717  [502:2 200:1]
+</span></span><span class=line><span class=cl>      3  /checkout/complete/ORD-412698  [502:2 200:1]
+</span></span><span class=line><span class=cl>      3  /checkout/complete/ORD-413771  [200:2 502:1]
+</span></span><span class=line><span class=cl>      3  /checkout/complete/ORD-417158  [200:2 502:1]
+</span></span><span class=line><span class=cl>      2  /checkout/complete/ORD-410004  [200:1 502:1]
+</span></span><span class=line><span class=cl>      2  /checkout/complete/ORD-410405  [200:1 502:1]
+</span></span><span class=line><span class=cl>      2  /checkout/complete/ORD-410619  [200:1 502:1]
+</span></span><span class=line><span class=cl>      2  /checkout/complete/ORD-411621  [502:2]
+</span></span><span class=line><span class=cl>      2  /checkout/complete/ORD-411824  [200:1 502:1]
+</span></span><span class=line><span class=cl>      2  /checkout/complete/ORD-413144  [200:1 502:1]
+</span></span><span class=line><span class=cl>      2  /checkout/complete/ORD-414172  [502:2]
+</span></span><span class=line><span class=cl>      2  /checkout/complete/ORD-414677  [502:2]
+</span></span><span class=line><span class=cl>      2  /checkout/complete/ORD-414711  [502:2]
+</span></span><span class=line><span class=cl>showing 20 of 41 paths with 502 | status: 200=491,554 301=600 304=134,419 404=8,445 502=55 | narrow: --limit N, --all
+</span></span></code></pre></td></tr></table></div></div><p>AI の答えは、こうなった。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>502 は55件ありました。すべて /checkout/complete/&lt;注文番号&gt; のページで、41件の注文に分かれています。
+</span></span><span class=line><span class=cl>表示は上位20件までです。残りの21件は、--all を付ければ一覧にできます。
+</span></span></code></pre></td></tr></table></div></div><p>芦原さんは、答えを2回読んだ。</p><p>「完了のページだけ、奥のアプリから返事が来てない」</p><p>独り言のような声だった。</p><p>「決済代行から戻ってくる先です。……戻り先の、待ち時間の設定かもしれません」</p><p>芦原さんの指が、また動きはじめた。</p><p>21行のうち、AI の次の一手を決めたのは、最後の1行だった。</p><p><img src=/public_images/2026/code-pedalsmith-small-default-output/infographic_2.svg loading=lazy alt="新しい logtally は、パイプで呼ばれると進捗の行を出さない。既定の出力は上位20パスと最終行の21行で、最終行は3,285のうち20件であることと、502=55、絞り込み方を告げる。AI はその最終行を読んで logtally –status 502 を呼び、41パスのうち20件を受け取って、502 は55件、41件の注文だと答える"></p><p>上の20行に 502 は1行も無い。それでも AI は、最終行の <code>502=55</code> と <code>narrow:</code> を読んで、自分で絞り込みに行った。</p><p>奏は端末の画面を、新しい <code>main.rs</code> の頭まで戻した。足した行を、上から順に見せていく。</p><p>まず、出す行を選ぶ関数だ。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span><span class=lnt>5
+</span><span class=lnt>6
+</span><span class=lnt>7
+</span><span class=lnt>8
+</span><span class=lnt>9
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-rust data-lang=rust><span class=line><span class=cl><span class=k>pub</span><span class=w> </span><span class=k>fn</span> <span class=nf>select</span><span class=o>&lt;</span><span class=na>&#39;a</span><span class=o>&gt;</span><span class=p>(</span><span class=n>rows</span>: <span class=kp>&amp;</span><span class=na>&#39;a</span> <span class=p>[</span><span class=n>Row</span><span class=p>],</span><span class=w> </span><span class=n>opts</span>: <span class=kp>&amp;</span><span class=nc>Opts</span><span class=p>)</span><span class=w> </span>-&gt; <span class=p>(</span><span class=nb>Vec</span><span class=o>&lt;&amp;</span><span class=na>&#39;a</span><span class=w> </span><span class=n>Row</span><span class=o>&gt;</span><span class=p>,</span><span class=w> </span><span class=kt>usize</span><span class=p>)</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=n>matched</span>: <span class=nb>Vec</span><span class=o>&lt;&amp;</span><span class=n>Row</span><span class=o>&gt;</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>rows</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>.</span><span class=n>iter</span><span class=p>()</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>.</span><span class=n>filter</span><span class=p>(</span><span class=o>|</span><span class=n>row</span><span class=o>|</span><span class=w> </span><span class=n>opts</span><span class=p>.</span><span class=n>status</span><span class=p>.</span><span class=n>is_none_or</span><span class=p>(</span><span class=o>|</span><span class=n>s</span><span class=o>|</span><span class=w> </span><span class=n>row</span><span class=p>.</span><span class=n>statuses</span><span class=p>.</span><span class=n>iter</span><span class=p>().</span><span class=n>any</span><span class=p>(</span><span class=o>|&amp;</span><span class=p>(</span><span class=n>code</span><span class=p>,</span><span class=w> </span><span class=n>_</span><span class=p>)</span><span class=o>|</span><span class=w> </span><span class=n>code</span><span class=w> </span><span class=o>==</span><span class=w> </span><span class=n>s</span><span class=p>)))</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>.</span><span class=n>collect</span><span class=p>();</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=n>total</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>matched</span><span class=p>.</span><span class=n>len</span><span class=p>();</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=n>shown</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>matched</span><span class=p>.</span><span class=n>into_iter</span><span class=p>().</span><span class=n>take</span><span class=p>(</span><span class=n>opts</span><span class=p>.</span><span class=n>limit</span><span class=p>.</span><span class=n>unwrap_or</span><span class=p>(</span><span class=kt>usize</span>::<span class=no>MAX</span><span class=p>)).</span><span class=n>collect</span><span class=p>();</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>(</span><span class=n>shown</span><span class=p>,</span><span class=w> </span><span class=n>total</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span></code></pre></td></tr></table></div></div><p><code>--status</code> が指定されていれば、そのステータスを1件でも含むパスだけを残す。<code>opts.status</code> は <code>Option</code> という型で、値があるか無いかのどちらかを持つ。<code>is_none_or</code> は、値が無ければ全部を通し、あれば条件を確かめる。<code>|row| ...</code> は、その場で書く小さな関数（クロージャ）で、<code>row</code> を受け取って条件の結果を返す。<code>'a</code> は、返す参照が <code>rows</code> より長生きしないという印だ。</p><p>残ったパスの数を <code>total</code> に控えてから、上限の数だけ取る。返すのは、出す行と、絞った後の全体の数の組だ。切る前に数えておくから、最終行で「何件のうちの」が言える。<code>--all</code> のときは上限が無いので、<code>usize::MAX</code>、つまり事実上の無限を上限にする。</p><p>次が、最終行に載せる合計を出す関数で、奏が黙って足したのはここだった。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span><span class=lnt>5
+</span><span class=lnt>6
+</span><span class=lnt>7
+</span><span class=lnt>8
+</span><span class=lnt>9
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-rust data-lang=rust><span class=line><span class=cl><span class=k>fn</span> <span class=nf>status_totals</span><span class=p>(</span><span class=n>rows</span>: <span class=kp>&amp;</span><span class=p>[</span><span class=n>Row</span><span class=p>])</span><span class=w> </span>-&gt; <span class=nb>Vec</span><span class=o>&lt;</span><span class=p>(</span><span class=kt>u16</span><span class=p>,</span><span class=w> </span><span class=kt>u64</span><span class=p>)</span><span class=o>&gt;</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=k>mut</span><span class=w> </span><span class=n>totals</span>: <span class=nc>BTreeMap</span><span class=o>&lt;</span><span class=kt>u16</span><span class=p>,</span><span class=w> </span><span class=kt>u64</span><span class=o>&gt;</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>BTreeMap</span>::<span class=n>new</span><span class=p>();</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>for</span><span class=w> </span><span class=n>row</span><span class=w> </span><span class=k>in</span><span class=w> </span><span class=n>rows</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=k>for</span><span class=w> </span><span class=o>&amp;</span><span class=p>(</span><span class=n>code</span><span class=p>,</span><span class=w> </span><span class=n>n</span><span class=p>)</span><span class=w> </span><span class=k>in</span><span class=w> </span><span class=o>&amp;</span><span class=n>row</span><span class=p>.</span><span class=n>statuses</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=o>*</span><span class=n>totals</span><span class=p>.</span><span class=n>entry</span><span class=p>(</span><span class=n>code</span><span class=p>).</span><span class=n>or_default</span><span class=p>()</span><span class=w> </span><span class=o>+=</span><span class=w> </span><span class=n>n</span><span class=p>;</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=n>totals</span><span class=p>.</span><span class=n>into_iter</span><span class=p>().</span><span class=n>collect</span><span class=p>()</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span></code></pre></td></tr></table></div></div><p><code>status_totals</code> は、ステータスごとの件数を足し合わせる。注目は引数で、<code>main</code> はここに、出す20件ではなく全部の行を渡す。<code>status:</code> の内訳は、見せていない3,265のパスも含めた合計になる。表示した20行に 502 は1つも無いのに <code>502=55</code> が出たのは、このためだ。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span><span class=lnt>12
+</span><span class=lnt>13
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-rust data-lang=rust><span class=line><span class=cl><span class=c1>// --status の例には、5xx があればそれを、無ければ最も件数の少ないステータスを使う。
+</span></span></span><span class=line><span class=cl><span class=k>fn</span> <span class=nf>narrow_hint</span><span class=p>(</span><span class=n>totals</span>: <span class=kp>&amp;</span><span class=p>[(</span><span class=kt>u16</span><span class=p>,</span><span class=w> </span><span class=kt>u64</span><span class=p>)],</span><span class=w> </span><span class=n>opts</span>: <span class=kp>&amp;</span><span class=nc>Opts</span><span class=p>)</span><span class=w> </span>-&gt; <span class=nb>String</span> <span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=k>mut</span><span class=w> </span><span class=n>parts</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=nb>Vec</span>::<span class=n>new</span><span class=p>();</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>if</span><span class=w> </span><span class=n>opts</span><span class=p>.</span><span class=n>status</span><span class=p>.</span><span class=n>is_none</span><span class=p>()</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=kd>let</span><span class=w> </span><span class=n>example</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>totals</span><span class=p>.</span><span class=n>iter</span><span class=p>().</span><span class=n>min_by_key</span><span class=p>(</span><span class=o>|&amp;&amp;</span><span class=p>(</span><span class=n>code</span><span class=p>,</span><span class=w> </span><span class=n>n</span><span class=p>)</span><span class=o>|</span><span class=w> </span><span class=p>(</span><span class=o>!</span><span class=p>(</span><span class=mi>500</span><span class=o>..</span><span class=mi>600</span><span class=p>).</span><span class=n>contains</span><span class=p>(</span><span class=o>&amp;</span><span class=n>code</span><span class=p>),</span><span class=w> </span><span class=n>n</span><span class=p>));</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=k>if</span><span class=w> </span><span class=kd>let</span><span class=w> </span><span class=nb>Some</span><span class=p>(</span><span class=o>&amp;</span><span class=p>(</span><span class=n>code</span><span class=p>,</span><span class=w> </span><span class=n>_</span><span class=p>))</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>example</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=n>parts</span><span class=p>.</span><span class=n>push</span><span class=p>(</span><span class=fm>format!</span><span class=p>(</span><span class=s>&#34;--status </span><span class=si>{code}</span><span class=s>&#34;</span><span class=p>));</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=n>parts</span><span class=p>.</span><span class=n>push</span><span class=p>(</span><span class=s>&#34;--limit N&#34;</span><span class=p>.</span><span class=n>to_string</span><span class=p>());</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=n>parts</span><span class=p>.</span><span class=n>push</span><span class=p>(</span><span class=s>&#34;--all&#34;</span><span class=p>.</span><span class=n>to_string</span><span class=p>());</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=n>parts</span><span class=p>.</span><span class=n>join</span><span class=p>(</span><span class=s>&#34;, &#34;</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span></code></pre></td></tr></table></div></div><p><code>narrow_hint</code> は、<code>narrow:</code> の後ろに並べる絞り込み方を作る。<code>--status</code> の例には、500番台があればそれを使い、無ければ件数の最も少ないステータスを使う。並べ替えのキーは「500番台でないか」と「件数」の組で、組は前から順に比べ、<code>false</code> は <code>true</code> より小さい。だから500番台が先に選ばれ、同じ側の中では件数の少ないほうが選ばれる。</p><p>「なんで 5xx を優先するんだ。件数の少ないほうが、目立たなくて危ないだろ」</p><p>「500番台は、サーバーの側が失敗した印だから。今夜は 502 がいちばん少ないから、どっちで選んでも同じ。でも、301 や 404 のほうが少ない夜もある。そういう夜に探したいのも、サーバーの失敗でしょ」</p><p><code>--status</code> で絞り込んだ後は、もう <code>--status</code> を勧めない。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span><span class=lnt>12
+</span><span class=lnt>13
+</span><span class=lnt>14
+</span><span class=lnt>15
+</span><span class=lnt>16
+</span><span class=lnt>17
+</span><span class=lnt>18
+</span><span class=lnt>19
+</span><span class=lnt>20
+</span><span class=lnt>21
+</span><span class=lnt>22
+</span><span class=lnt>23
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-rust data-lang=rust><span class=line><span class=cl><span class=k>pub</span><span class=w> </span><span class=k>fn</span> <span class=nf>write_report</span><span class=p>(</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=n>out</span>: <span class=kp>&amp;</span><span class=nc>mut</span><span class=w> </span><span class=k>impl</span><span class=w> </span><span class=n>Write</span><span class=p>,</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=n>shown</span>: <span class=kp>&amp;</span><span class=p>[</span><span class=o>&amp;</span><span class=n>Row</span><span class=p>],</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=n>matched</span>: <span class=kt>usize</span><span class=p>,</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=n>totals</span>: <span class=kp>&amp;</span><span class=p>[(</span><span class=kt>u16</span><span class=p>,</span><span class=w> </span><span class=kt>u64</span><span class=p>)],</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=n>opts</span>: <span class=kp>&amp;</span><span class=nc>Opts</span><span class=p>,</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>)</span><span class=w> </span>-&gt; <span class=nc>io</span>::<span class=nb>Result</span><span class=o>&lt;</span><span class=p>()</span><span class=o>&gt;</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>for</span><span class=w> </span><span class=n>row</span><span class=w> </span><span class=k>in</span><span class=w> </span><span class=n>shown</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=fm>writeln!</span><span class=p>(</span><span class=n>out</span><span class=p>,</span><span class=w> </span><span class=s>&#34;{}&#34;</span><span class=p>,</span><span class=w> </span><span class=n>format_row</span><span class=p>(</span><span class=n>row</span><span class=p>))</span><span class=o>?</span><span class=p>;</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=n>with</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>opts</span><span class=p>.</span><span class=n>status</span><span class=p>.</span><span class=n>map</span><span class=p>(</span><span class=o>|</span><span class=n>s</span><span class=o>|</span><span class=w> </span><span class=fm>format!</span><span class=p>(</span><span class=s>&#34; with </span><span class=si>{s}</span><span class=s>&#34;</span><span class=p>)).</span><span class=n>unwrap_or_default</span><span class=p>();</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=n>counts</span>: <span class=nb>Vec</span><span class=o>&lt;</span><span class=nb>String</span><span class=o>&gt;</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>totals</span><span class=p>.</span><span class=n>iter</span><span class=p>().</span><span class=n>map</span><span class=p>(</span><span class=o>|&amp;</span><span class=p>(</span><span class=n>code</span><span class=p>,</span><span class=w> </span><span class=n>n</span><span class=p>)</span><span class=o>|</span><span class=w> </span><span class=fm>format!</span><span class=p>(</span><span class=s>&#34;</span><span class=si>{code}</span><span class=s>=</span><span class=si>{}</span><span class=s>&#34;</span><span class=p>,</span><span class=w> </span><span class=n>group</span><span class=p>(</span><span class=n>n</span><span class=p>))).</span><span class=n>collect</span><span class=p>();</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=k>mut</span><span class=w> </span><span class=n>line</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=fm>format!</span><span class=p>(</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=s>&#34;showing </span><span class=si>{}</span><span class=s> of </span><span class=si>{}</span><span class=s> paths</span><span class=si>{with}</span><span class=s> | status: </span><span class=si>{}</span><span class=s>&#34;</span><span class=p>,</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=n>group</span><span class=p>(</span><span class=n>shown</span><span class=p>.</span><span class=n>len</span><span class=p>()</span><span class=w> </span><span class=k>as</span><span class=w> </span><span class=kt>u64</span><span class=p>),</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=n>group</span><span class=p>(</span><span class=n>matched</span><span class=w> </span><span class=k>as</span><span class=w> </span><span class=kt>u64</span><span class=p>),</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=n>counts</span><span class=p>.</span><span class=n>join</span><span class=p>(</span><span class=s>&#34; &#34;</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>if</span><span class=w> </span><span class=n>shown</span><span class=p>.</span><span class=n>len</span><span class=p>()</span><span class=w> </span><span class=o>&lt;</span><span class=w> </span><span class=n>matched</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=n>line</span><span class=w> </span><span class=o>+=</span><span class=w> </span><span class=o>&amp;</span><span class=fm>format!</span><span class=p>(</span><span class=s>&#34; | narrow: </span><span class=si>{}</span><span class=s>&#34;</span><span class=p>,</span><span class=w> </span><span class=n>narrow_hint</span><span class=p>(</span><span class=n>totals</span><span class=p>,</span><span class=w> </span><span class=n>opts</span><span class=p>));</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=fm>writeln!</span><span class=p>(</span><span class=n>out</span><span class=p>,</span><span class=w> </span><span class=s>&#34;{line}&#34;</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span></code></pre></td></tr></table></div></div><p><code>write_report</code> は、選んだ行を書き、最後に1行を足す。<code>writeln!</code> は、書き込み先を指定して1行を書くマクロだ。<code>println!</code> と違って、失敗したときに止まらず、失敗を <code>Result</code> で返す。<code>Result</code> は、うまくいった値と失敗の理由の、どちらか片方を入れる型だ。後ろの <code>?</code> は、失敗ならそこで関数を抜けて、失敗を呼び手へ返す印になる。</p><p>最終行は、<code>showing 20 of 3,285 paths</code> で始まる。<code>--status</code> を付けたときは、<code>with 502</code> が挟まる。切ったときだけ、<code>narrow:</code> が付く。全部を出したときは、<code>showing 3,285 of 3,285 paths</code> で始まり、絞り込み方は付かない。</p><p>件数には、3桁ごとにカンマが入る。Rust の標準の書式指定には、桁区切りの指定が見当たらない。だから、集計のクレートに数行で書いてある。元の <code>logtally</code> も、同じ関数で件数を書いていた。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-rust data-lang=rust><span class=line><span class=cl><span class=k>pub</span><span class=w> </span><span class=k>fn</span> <span class=nf>group</span><span class=p>(</span><span class=n>n</span>: <span class=kt>u64</span><span class=p>)</span><span class=w> </span>-&gt; <span class=nb>String</span> <span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=n>digits</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>n</span><span class=p>.</span><span class=n>to_string</span><span class=p>();</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=k>mut</span><span class=w> </span><span class=n>out</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=nb>String</span>::<span class=n>new</span><span class=p>();</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>for</span><span class=w> </span><span class=p>(</span><span class=n>i</span><span class=p>,</span><span class=w> </span><span class=n>c</span><span class=p>)</span><span class=w> </span><span class=k>in</span><span class=w> </span><span class=n>digits</span><span class=p>.</span><span class=n>chars</span><span class=p>().</span><span class=n>enumerate</span><span class=p>()</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=k>if</span><span class=w> </span><span class=n>i</span><span class=w> </span><span class=o>&gt;</span><span class=w> </span><span class=mi>0</span><span class=w> </span><span class=o>&amp;&amp;</span><span class=w> </span><span class=p>(</span><span class=n>digits</span><span class=p>.</span><span class=n>len</span><span class=p>()</span><span class=w> </span><span class=o>-</span><span class=w> </span><span class=n>i</span><span class=p>)</span><span class=w> </span><span class=o>%</span><span class=w> </span><span class=mi>3</span><span class=w> </span><span class=o>==</span><span class=w> </span><span class=mi>0</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=n>out</span><span class=p>.</span><span class=n>push</span><span class=p>(</span><span class=sc>&#39;,&#39;</span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=n>out</span><span class=p>.</span><span class=n>push</span><span class=p>(</span><span class=n>c</span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=n>out</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span></code></pre></td></tr></table></div></div><p>さっき奏が「後で」と言った、進捗の出し先はここだ。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span><span class=lnt>5
+</span><span class=lnt>6
+</span><span class=lnt>7
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-rust data-lang=rust><span class=line><span class=cl><span class=k>pub</span><span class=w> </span><span class=k>fn</span> <span class=nf>build_progress</span><span class=p>(</span><span class=n>opts</span>: <span class=kp>&amp;</span><span class=nc>Opts</span><span class=p>)</span><span class=w> </span>-&gt; <span class=nb>Box</span><span class=o>&lt;</span><span class=k>dyn</span><span class=w> </span><span class=n>Write</span><span class=o>&gt;</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>if</span><span class=w> </span><span class=n>opts</span><span class=p>.</span><span class=n>quiet</span><span class=w> </span><span class=o>||</span><span class=w> </span><span class=o>!</span><span class=n>io</span>::<span class=n>stderr</span><span class=p>().</span><span class=n>is_terminal</span><span class=p>()</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=nb>Box</span>::<span class=n>new</span><span class=p>(</span><span class=n>io</span>::<span class=n>sink</span><span class=p>())</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>}</span><span class=w> </span><span class=k>else</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=nb>Box</span>::<span class=n>new</span><span class=p>(</span><span class=n>io</span>::<span class=n>stderr</span><span class=p>())</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span></code></pre></td></tr></table></div></div><p><code>is_terminal</code> は、標準ライブラリの <code>IsTerminal</code> トレイトが持つメソッドだ。トレイトは、型に持たせる機能の取り決めをいう。標準エラー出力の先が TTY なら真を返す。<code>--quiet</code> が付いているか、標準エラー出力が TTY でなければ、進捗は <code>io::sink()</code> へ行く。書いたものを全部捨てる行き先だ。</p><p>人が端末で走らせれば、進捗は今までどおり出る。エージェントが呼べば、出力の先はたいてい TTY ではないので、1行も出ない。まとめて読まれても、まとめるものが無い。</p><p><code>tally</code> は元のままで、進捗の出し先を引数で受ける。その出し先を、<code>build_progress</code> が組み立てて渡す。数える関数の宣言には、触っていない。</p><p>引数は、手で読んでいる。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span><span class=lnt>12
+</span><span class=lnt>13
+</span><span class=lnt>14
+</span><span class=lnt>15
+</span><span class=lnt>16
+</span><span class=lnt>17
+</span><span class=lnt>18
+</span><span class=lnt>19
+</span><span class=lnt>20
+</span><span class=lnt>21
+</span><span class=lnt>22
+</span><span class=lnt>23
+</span><span class=lnt>24
+</span><span class=lnt>25
+</span><span class=lnt>26
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-rust data-lang=rust><span class=line><span class=cl><span class=k>pub</span><span class=w> </span><span class=k>struct</span> <span class=nc>Opts</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>pub</span><span class=w> </span><span class=n>path</span>: <span class=nb>String</span><span class=p>,</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>pub</span><span class=w> </span><span class=n>status</span>: <span class=nb>Option</span><span class=o>&lt;</span><span class=kt>u16</span><span class=o>&gt;</span><span class=p>,</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>pub</span><span class=w> </span><span class=n>limit</span>: <span class=nb>Option</span><span class=o>&lt;</span><span class=kt>usize</span><span class=o>&gt;</span><span class=p>,</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>pub</span><span class=w> </span><span class=n>quiet</span>: <span class=kt>bool</span><span class=p>,</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=k>pub</span><span class=w> </span><span class=k>fn</span> <span class=nf>build_opts</span><span class=p>(</span><span class=n>args</span>: <span class=kp>&amp;</span><span class=p>[</span><span class=nb>String</span><span class=p>])</span><span class=w> </span>-&gt; <span class=nb>Result</span><span class=o>&lt;</span><span class=n>Opts</span><span class=p>,</span><span class=w> </span><span class=nb>String</span><span class=o>&gt;</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=k>mut</span><span class=w> </span><span class=n>opts</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>Opts</span><span class=w> </span><span class=p>{</span><span class=w> </span><span class=n>path</span>: <span class=nb>String</span>::<span class=n>new</span><span class=p>(),</span><span class=w> </span><span class=n>status</span>: <span class=nb>None</span><span class=p>,</span><span class=w> </span><span class=n>limit</span>: <span class=nb>Some</span><span class=p>(</span><span class=mi>20</span><span class=p>),</span><span class=w> </span><span class=n>quiet</span>: <span class=nc>false</span><span class=w> </span><span class=p>};</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=k>mut</span><span class=w> </span><span class=n>it</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>args</span><span class=p>.</span><span class=n>iter</span><span class=p>();</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>while</span><span class=w> </span><span class=kd>let</span><span class=w> </span><span class=nb>Some</span><span class=p>(</span><span class=n>arg</span><span class=p>)</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>it</span><span class=p>.</span><span class=n>next</span><span class=p>()</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=k>match</span><span class=w> </span><span class=n>arg</span><span class=p>.</span><span class=n>as_str</span><span class=p>()</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=s>&#34;--status&#34;</span><span class=w> </span><span class=o>=&gt;</span><span class=w> </span><span class=n>opts</span><span class=p>.</span><span class=n>status</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=nb>Some</span><span class=p>(</span><span class=n>number</span><span class=p>(</span><span class=n>it</span><span class=p>.</span><span class=n>next</span><span class=p>(),</span><span class=w> </span><span class=s>&#34;--status&#34;</span><span class=p>)</span><span class=o>?</span><span class=p>),</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=s>&#34;--limit&#34;</span><span class=w> </span><span class=o>=&gt;</span><span class=w> </span><span class=n>opts</span><span class=p>.</span><span class=n>limit</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=nb>Some</span><span class=p>(</span><span class=n>number</span><span class=p>(</span><span class=n>it</span><span class=p>.</span><span class=n>next</span><span class=p>(),</span><span class=w> </span><span class=s>&#34;--limit&#34;</span><span class=p>)</span><span class=o>?</span><span class=p>),</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=s>&#34;--all&#34;</span><span class=w> </span><span class=o>=&gt;</span><span class=w> </span><span class=n>opts</span><span class=p>.</span><span class=n>limit</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=nb>None</span><span class=p>,</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=s>&#34;--quiet&#34;</span><span class=w> </span><span class=o>=&gt;</span><span class=w> </span><span class=n>opts</span><span class=p>.</span><span class=n>quiet</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=kc>true</span><span class=p>,</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=n>flag</span><span class=w> </span><span class=k>if</span><span class=w> </span><span class=n>flag</span><span class=p>.</span><span class=n>starts_with</span><span class=p>(</span><span class=s>&#34;--&#34;</span><span class=p>)</span><span class=w> </span><span class=o>=&gt;</span><span class=w> </span><span class=k>return</span><span class=w> </span><span class=nb>Err</span><span class=p>(</span><span class=fm>format!</span><span class=p>(</span><span class=s>&#34;unknown flag &#39;</span><span class=si>{flag}</span><span class=s>&#39;&#34;</span><span class=p>)),</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=n>file</span><span class=w> </span><span class=k>if</span><span class=w> </span><span class=n>opts</span><span class=p>.</span><span class=n>path</span><span class=p>.</span><span class=n>is_empty</span><span class=p>()</span><span class=w> </span><span class=o>=&gt;</span><span class=w> </span><span class=n>opts</span><span class=p>.</span><span class=n>path</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>file</span><span class=p>.</span><span class=n>to_string</span><span class=p>(),</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=n>_</span><span class=w> </span><span class=o>=&gt;</span><span class=w> </span><span class=k>return</span><span class=w> </span><span class=nb>Err</span><span class=p>(</span><span class=s>&#34;only one FILE is accepted&#34;</span><span class=p>.</span><span class=n>to_string</span><span class=p>()),</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>if</span><span class=w> </span><span class=n>opts</span><span class=p>.</span><span class=n>path</span><span class=p>.</span><span class=n>is_empty</span><span class=p>()</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=k>return</span><span class=w> </span><span class=nb>Err</span><span class=p>(</span><span class=s>&#34;FILE is missing&#34;</span><span class=p>.</span><span class=n>to_string</span><span class=p>());</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=nb>Ok</span><span class=p>(</span><span class=n>opts</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span></code></pre></td></tr></table></div></div><p><code>struct</code> は、名前の付いた値をまとめた型だ。<code>limit</code> の既定は <code>Some(20)</code> で、<code>--all</code> が来たら <code>None</code>、上限なしにする。知らないフラグや、ファイルが無いときは、<code>Err</code> で理由を返す。実務なら、引数の解析は <code>clap</code> などのクレートに頼む。奏がここを手書きにしているのは、<a class=link href=/2026/12/20/070705/>文字数の道具</a>の回と同じで、中身を見せるためだ。</p><p>数を取るところは、小さな関数に分けてある。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-rust data-lang=rust><span class=line><span class=cl><span class=k>fn</span> <span class=nf>number</span><span class=o>&lt;</span><span class=n>T</span>: <span class=nc>std</span>::<span class=kt>str</span>::<span class=n>FromStr</span><span class=o>&gt;</span><span class=p>(</span><span class=n>value</span>: <span class=nb>Option</span><span class=o>&lt;&amp;</span><span class=nb>String</span><span class=o>&gt;</span><span class=p>,</span><span class=w> </span><span class=n>flag</span>: <span class=kp>&amp;</span><span class=kt>str</span><span class=p>)</span><span class=w> </span>-&gt; <span class=nb>Result</span><span class=o>&lt;</span><span class=n>T</span><span class=p>,</span><span class=w> </span><span class=nb>String</span><span class=o>&gt;</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=n>value</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>value</span><span class=p>.</span><span class=n>ok_or</span><span class=p>(</span><span class=fm>format!</span><span class=p>(</span><span class=s>&#34;</span><span class=si>{flag}</span><span class=s> needs a number&#34;</span><span class=p>))</span><span class=o>?</span><span class=p>;</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=n>value</span><span class=p>.</span><span class=n>parse</span><span class=p>().</span><span class=n>map_err</span><span class=p>(</span><span class=o>|</span><span class=n>_</span><span class=o>|</span><span class=w> </span><span class=fm>format!</span><span class=p>(</span><span class=s>&#34;</span><span class=si>{flag}</span><span class=s> needs a number, got &#39;</span><span class=si>{value}</span><span class=s>&#39;&#34;</span><span class=p>))</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span></code></pre></td></tr></table></div></div><p>最後に、全部をつなぐ <code>main</code> だ。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span><span class=lnt>12
+</span><span class=lnt>13
+</span><span class=lnt>14
+</span><span class=lnt>15
+</span><span class=lnt>16
+</span><span class=lnt>17
+</span><span class=lnt>18
+</span><span class=lnt>19
+</span><span class=lnt>20
+</span><span class=lnt>21
+</span><span class=lnt>22
+</span><span class=lnt>23
+</span><span class=lnt>24
+</span><span class=lnt>25
+</span><span class=lnt>26
+</span><span class=lnt>27
+</span><span class=lnt>28
+</span><span class=lnt>29
+</span><span class=lnt>30
+</span><span class=lnt>31
+</span><span class=lnt>32
+</span><span class=lnt>33
+</span><span class=lnt>34
+</span><span class=lnt>35
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-rust data-lang=rust><span class=line><span class=cl><span class=k>fn</span> <span class=nf>usage_error</span><span class=p>(</span><span class=n>message</span>: <span class=kp>&amp;</span><span class=kt>str</span><span class=p>)</span><span class=w> </span>-&gt; <span class=nc>ExitCode</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=fm>eprintln!</span><span class=p>(</span><span class=s>&#34;logtally: </span><span class=si>{message}</span><span class=s> (accepts: FILE, --status CODE, --limit N, --all, --quiet)&#34;</span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=n>ExitCode</span>::<span class=n>from</span><span class=p>(</span><span class=mi>2</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=k>fn</span> <span class=nf>main</span><span class=p>()</span><span class=w> </span>-&gt; <span class=nc>ExitCode</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=n>args</span>: <span class=nb>Vec</span><span class=o>&lt;</span><span class=nb>String</span><span class=o>&gt;</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>std</span>::<span class=n>env</span>::<span class=n>args</span><span class=p>().</span><span class=n>skip</span><span class=p>(</span><span class=mi>1</span><span class=p>).</span><span class=n>collect</span><span class=p>();</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=n>opts</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=k>match</span><span class=w> </span><span class=n>build_opts</span><span class=p>(</span><span class=o>&amp;</span><span class=n>args</span><span class=p>)</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=nb>Ok</span><span class=p>(</span><span class=n>opts</span><span class=p>)</span><span class=w> </span><span class=o>=&gt;</span><span class=w> </span><span class=n>opts</span><span class=p>,</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=nb>Err</span><span class=p>(</span><span class=n>message</span><span class=p>)</span><span class=w> </span><span class=o>=&gt;</span><span class=w> </span><span class=k>return</span><span class=w> </span><span class=n>usage_error</span><span class=p>(</span><span class=o>&amp;</span><span class=n>message</span><span class=p>),</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>};</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=n>file</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=k>match</span><span class=w> </span><span class=n>File</span>::<span class=n>open</span><span class=p>(</span><span class=o>&amp;</span><span class=n>opts</span><span class=p>.</span><span class=n>path</span><span class=p>)</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=nb>Ok</span><span class=p>(</span><span class=n>file</span><span class=p>)</span><span class=w> </span><span class=o>=&gt;</span><span class=w> </span><span class=n>file</span><span class=p>,</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=nb>Err</span><span class=p>(</span><span class=n>e</span><span class=p>)</span><span class=w> </span><span class=o>=&gt;</span><span class=w> </span><span class=k>return</span><span class=w> </span><span class=n>usage_error</span><span class=p>(</span><span class=o>&amp;</span><span class=fm>format!</span><span class=p>(</span><span class=s>&#34;cannot open &#39;</span><span class=si>{}</span><span class=s>&#39;: </span><span class=si>{e}</span><span class=s>&#34;</span><span class=p>,</span><span class=w> </span><span class=n>opts</span><span class=p>.</span><span class=n>path</span><span class=p>)),</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>};</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=n>rows</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=k>match</span><span class=w> </span><span class=n>tally</span><span class=p>(</span><span class=n>BufReader</span>::<span class=n>new</span><span class=p>(</span><span class=n>file</span><span class=p>),</span><span class=w> </span><span class=o>&amp;</span><span class=k>mut</span><span class=w> </span><span class=o>*</span><span class=n>build_progress</span><span class=p>(</span><span class=o>&amp;</span><span class=n>opts</span><span class=p>))</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=nb>Ok</span><span class=p>(</span><span class=n>rows</span><span class=p>)</span><span class=w> </span><span class=o>=&gt;</span><span class=w> </span><span class=n>rows</span><span class=p>,</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=nb>Err</span><span class=p>(</span><span class=n>e</span><span class=p>)</span><span class=w> </span><span class=o>=&gt;</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=fm>eprintln!</span><span class=p>(</span><span class=s>&#34;logtally: cannot read &#39;</span><span class=si>{}</span><span class=s>&#39;: </span><span class=si>{e}</span><span class=s>&#34;</span><span class=p>,</span><span class=w> </span><span class=n>opts</span><span class=p>.</span><span class=n>path</span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=k>return</span><span class=w> </span><span class=n>ExitCode</span>::<span class=n>from</span><span class=p>(</span><span class=mi>1</span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>};</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=p>(</span><span class=n>shown</span><span class=p>,</span><span class=w> </span><span class=n>matched</span><span class=p>)</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>select</span><span class=p>(</span><span class=o>&amp;</span><span class=n>rows</span><span class=p>,</span><span class=w> </span><span class=o>&amp;</span><span class=n>opts</span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=k>mut</span><span class=w> </span><span class=n>out</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>BufWriter</span>::<span class=n>new</span><span class=p>(</span><span class=n>io</span>::<span class=n>stdout</span><span class=p>().</span><span class=n>lock</span><span class=p>());</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=n>written</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>write_report</span><span class=p>(</span><span class=o>&amp;</span><span class=k>mut</span><span class=w> </span><span class=n>out</span><span class=p>,</span><span class=w> </span><span class=o>&amp;</span><span class=n>shown</span><span class=p>,</span><span class=w> </span><span class=n>matched</span><span class=p>,</span><span class=w> </span><span class=o>&amp;</span><span class=n>status_totals</span><span class=p>(</span><span class=o>&amp;</span><span class=n>rows</span><span class=p>),</span><span class=w> </span><span class=o>&amp;</span><span class=n>opts</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>.</span><span class=n>and_then</span><span class=p>(</span><span class=o>|</span><span class=p>()</span><span class=o>|</span><span class=w> </span><span class=n>out</span><span class=p>.</span><span class=n>flush</span><span class=p>());</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>match</span><span class=w> </span><span class=n>written</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=nb>Ok</span><span class=p>(())</span><span class=w> </span><span class=o>=&gt;</span><span class=w> </span><span class=n>ExitCode</span>::<span class=no>SUCCESS</span><span class=p>,</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=nb>Err</span><span class=p>(</span><span class=n>e</span><span class=p>)</span><span class=w> </span><span class=k>if</span><span class=w> </span><span class=n>e</span><span class=p>.</span><span class=n>kind</span><span class=p>()</span><span class=w> </span><span class=o>==</span><span class=w> </span><span class=n>ErrorKind</span>::<span class=n>BrokenPipe</span><span class=w> </span><span class=o>=&gt;</span><span class=w> </span><span class=n>ExitCode</span>::<span class=no>SUCCESS</span><span class=p>,</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=nb>Err</span><span class=p>(</span><span class=n>e</span><span class=p>)</span><span class=w> </span><span class=o>=&gt;</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=fm>eprintln!</span><span class=p>(</span><span class=s>&#34;logtally: </span><span class=si>{e}</span><span class=s>&#34;</span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=n>ExitCode</span>::<span class=n>from</span><span class=p>(</span><span class=mi>1</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span></code></pre></td></tr></table></div></div><p><code>match</code> は、値がどの形かを見て行き先を振り分ける構文だ。使い方を誤ったときは、<code>usage_error</code> が標準エラー出力に1行を書き、終了コード2で終わる。終了コードは、コマンドが去り際に呼び手へ渡す数で、0なら成功、0でなければ失敗と読む決まりだ。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>logtally: unknown flag &#39;--verbose&#39; (accepts: FILE, --status CODE, --limit N, --all, --quiet)
+</span></span></code></pre></td></tr></table></div></div><p>何が誤りで、何を受け付けるのかが、1行に並ぶ。標準出力には何も出ない。</p><p><code>BufWriter</code> は、書き込みを溜めておいて、まとめて出す包みだ。最後の <code>flush()</code> で、溜めた分を吐き出す。<code>ErrorKind::BrokenPipe</code> は、出力の先が閉じたという失敗だ。<code>write_report</code> か <code>flush</code> がそれを返したら、黙って成功で終わる。ここが何のためかを、奏はまだ言わなかった。</p><p>ここまで見て、俺は自分の言葉で確かめた。</p><p>「AI が間違えなくなるのは、最終行が必ず届くからだよな」</p><p>「うん。最後の1行は、いつも出力のいちばん最後にある」</p><p>さっき芦原さんの AI は、その最終行を読んで <code>--status 502</code> を呼んだ。</p><p>奏は、作業台の端に置いてあった小さなペダルを、指先で引き寄せた。黒い筐体に、ツマミが1つだけ付いている。</p><p>「ノイズゲート。閾値より小さい音を切るペダル。弾いていないあいだのノイズを消すのに使う」</p><p>奏は、ツマミの目盛りを親指でなぞった。</p><p>「前に、ゲートを深く掛けた夜があってね。ノイズは消えたんだけど、弱く弾いた音まで一緒に消えてた。客席の誰も気づかなかったよ。消えた音は、最初から無かったのと同じに聞こえるから」</p><p>奏はペダルを元の場所に戻した。</p><p>「ゲートは、閉じたことを言わない。この箱は、閉じた下に何があったかを言う」</p><p>素の言葉にすれば、こうだ。上限で切るのは同じ。違うのは、切った下に何がどれだけあったかを、出力の中で告げることだ。</p><p>「中身は、元の <code>logtally</code> と同じですか」</p><p>芦原さんが訊いた。手は打ち続けている。</p><p>「同じです。テストで確かめます」</p><p>奏は、テストのファイルを開いた。ビルドした2つの道具を、外から走らせて比べている。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span><span class=lnt>12
+</span><span class=lnt>13
+</span><span class=lnt>14
+</span><span class=lnt>15
+</span><span class=lnt>16
+</span><span class=lnt>17
+</span><span class=lnt>18
+</span><span class=lnt>19
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-rust data-lang=rust><span class=line><span class=cl><span class=c1>// 同値範囲1: 総件数
+</span></span></span><span class=line><span class=cl><span class=cp>#[test]</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=k>fn</span> <span class=nf>the_number_of_paths_in_the_footer_is_the_number_of_rows_before_prints</span><span class=p>()</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=fm>assert_eq!</span><span class=p>(</span><span class=n>of_n</span><span class=p>(</span><span class=n>footer</span><span class=p>(</span><span class=o>&amp;</span><span class=n>after</span><span class=p>(</span><span class=o>&amp;</span><span class=p>[</span><span class=s>&#34;access.log&#34;</span><span class=p>]))),</span><span class=w> </span><span class=n>before_rows</span><span class=p>().</span><span class=n>len</span><span class=p>());</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=c1>// 同値範囲2: --all の中身
+</span></span></span><span class=line><span class=cl><span class=cp>#[test]</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=k>fn</span> <span class=nf>all_prints_the_same_rows_as_before_and_then_one_footer_line</span><span class=p>()</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=n>lines</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>after</span><span class=p>(</span><span class=o>&amp;</span><span class=p>[</span><span class=s>&#34;--all&#34;</span><span class=p>,</span><span class=w> </span><span class=s>&#34;access.log&#34;</span><span class=p>]);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=n>before</span>: <span class=nb>Vec</span><span class=o>&lt;</span><span class=nb>String</span><span class=o>&gt;</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>stdout</span><span class=p>(</span><span class=o>&amp;</span><span class=n>run</span><span class=p>(</span><span class=o>&amp;</span><span class=n>before_exe</span><span class=p>(),</span><span class=w> </span><span class=o>&amp;</span><span class=p>[</span><span class=s>&#34;access.log&#34;</span><span class=p>]))</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>.</span><span class=n>lines</span><span class=p>()</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>.</span><span class=n>filter</span><span class=p>(</span><span class=o>|</span><span class=n>l</span><span class=o>|</span><span class=w> </span><span class=o>!</span><span class=n>l</span><span class=p>.</span><span class=n>starts_with</span><span class=p>(</span><span class=s>&#34;scanned&#34;</span><span class=p>))</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>.</span><span class=n>map</span><span class=p>(</span><span class=nb>String</span>::<span class=n>from</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>.</span><span class=n>collect</span><span class=p>();</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=fm>assert_eq!</span><span class=p>(</span><span class=o>&amp;</span><span class=n>lines</span><span class=p>[</span><span class=o>..</span><span class=n>lines</span><span class=p>.</span><span class=n>len</span><span class=p>()</span><span class=w> </span><span class=o>-</span><span class=w> </span><span class=mi>1</span><span class=p>],</span><span class=w> </span><span class=o>&amp;</span><span class=n>before</span><span class=p>[</span><span class=o>..</span><span class=p>]);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=fm>assert!</span><span class=p>(</span><span class=n>footer</span><span class=p>(</span><span class=o>&amp;</span><span class=n>lines</span><span class=p>).</span><span class=n>starts_with</span><span class=p>(</span><span class=o>&amp;</span><span class=fm>format!</span><span class=p>(</span><span class=s>&#34;showing </span><span class=si>{0}</span><span class=s> of </span><span class=si>{0}</span><span class=s> paths | status: &#34;</span><span class=p>,</span><span class=w> </span><span class=n>group</span><span class=p>(</span><span class=n>before</span><span class=p>.</span><span class=n>len</span><span class=p>()))));</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=fm>assert!</span><span class=p>(</span><span class=o>!</span><span class=n>footer</span><span class=p>(</span><span class=o>&amp;</span><span class=n>lines</span><span class=p>).</span><span class=n>contains</span><span class=p>(</span><span class=s>&#34;narrow:&#34;</span><span class=p>));</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span></code></pre></td></tr></table></div></div><p>1つ目は数の比較だ。新しい最終行の <code>of</code> の次の数と、元の出力のパスの行数が一致するかを見る。<code>before_rows</code> は、元の出力から進捗の行を除いた行だ。2つ目は、<code>--all</code> を付けたときの行が、元の出力と1行ずつ同じかを確かめる。違うのは、最後の1行が足されていることだけだ。</p><p><code>--all</code> を付けると、最終行はこうなる。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>showing 3,285 of 3,285 paths | status: 200=491,554 301=600 304=134,419 404=8,445 502=55
+</span></span></code></pre></td></tr></table></div></div><p>数えた中身は、元の道具と変わらない。</p><h2 id=22時のメール>22時のメール</h2><p>奏が、ワークスペースの全部のテストを走らせた。元の <code>logtally</code> のテストも、新しいほうのテストも、最初の版を確かめるテストも、一緒に動く。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span><span class=lnt>12
+</span><span class=lnt>13
+</span><span class=lnt>14
+</span><span class=lnt>15
+</span><span class=lnt>16
+</span><span class=lnt>17
+</span><span class=lnt>18
+</span><span class=lnt>19
+</span><span class=lnt>20
+</span><span class=lnt>21
+</span><span class=lnt>22
+</span><span class=lnt>23
+</span><span class=lnt>24
+</span><span class=lnt>25
+</span><span class=lnt>26
+</span><span class=lnt>27
+</span><span class=lnt>28
+</span><span class=lnt>29
+</span><span class=lnt>30
+</span><span class=lnt>31
+</span><span class=lnt>32
+</span><span class=lnt>33
+</span><span class=lnt>34
+</span><span class=lnt>35
+</span><span class=lnt>36
+</span><span class=lnt>37
+</span><span class=lnt>38
+</span><span class=lnt>39
+</span><span class=lnt>40
+</span><span class=lnt>41
+</span><span class=lnt>42
+</span><span class=lnt>43
+</span><span class=lnt>44
+</span><span class=lnt>45
+</span><span class=lnt>46
+</span><span class=lnt>47
+</span><span class=lnt>48
+</span><span class=lnt>49
+</span><span class=lnt>50
+</span><span class=lnt>51
+</span><span class=lnt>52
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.00s
+</span></span><span class=line><span class=cl>     Running tests/cli.rs (target/debug/deps/cli-c5bded3da40386a6)
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>running 15 tests
+</span></span><span class=line><span class=cl>test limit_changes_how_many_rows_are_printed ... ok
+</span></span><span class=line><span class=cl>test status_with_the_default_limit_cuts_at_20_and_does_not_suggest_status_again ... ok
+</span></span><span class=line><span class=cl>test closing_stdout_after_the_first_line_is_a_quiet_success ... ok
+</span></span><span class=line><span class=cl>test the_default_prints_20_rows_and_a_footer_that_says_20_of_all ... ok
+</span></span><span class=line><span class=cl>test all_prints_the_same_rows_as_before_and_then_one_footer_line ... ok
+</span></span><span class=line><span class=cl>test the_status_example_is_the_5xx_even_when_a_non_5xx_status_is_rarer ... ok
+</span></span><span class=line><span class=cl>test the_default_rows_are_the_top_20_of_before ... ok
+</span></span><span class=line><span class=cl>test usage_errors_exit_2_with_nothing_on_stdout_and_one_line_on_stderr ... ok
+</span></span><span class=line><span class=cl>test without_a_5xx_the_status_example_is_the_rarest_status ... ok
+</span></span><span class=line><span class=cl>test the_footer_says_how_to_narrow_down_with_a_5xx_status_as_the_example ... ok
+</span></span><span class=line><span class=cl>test piped_calls_print_no_progress_anywhere ... ok
+</span></span><span class=line><span class=cl>test the_footer_counts_every_status_of_every_path_including_502 ... ok
+</span></span><span class=line><span class=cl>test the_number_of_paths_in_the_footer_is_the_number_of_rows_before_prints ... ok
+</span></span><span class=line><span class=cl>test status_prints_only_the_paths_that_have_it_and_the_footer_counts_them ... ok
+</span></span><span class=line><span class=cl>test snippets_are_what_the_commands_print ... ok
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.78s
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>     Running tests/cli.rs (target/debug/deps/cli-757b1e8489e982b5)
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>running 9 tests
+</span></span><span class=line><span class=cl>test closing_stdout_after_the_first_line_panics_with_101 ... ok
+</span></span><span class=line><span class=cl>test progress_lines_are_mixed_into_stdout_and_stderr_is_empty ... ok
+</span></span><span class=line><span class=cl>test the_log_is_hundreds_of_thousands_of_lines_and_the_output_is_far_over_30000_chars ... ok
+</span></span><span class=line><span class=cl>test the_head_and_tail_windows_hold_no_502_row ... ok
+</span></span><span class=line><span class=cl>test snippets_are_what_the_commands_print ... ok
+</span></span><span class=line><span class=cl>test no_502_row_is_among_the_top_20 ... ok
+</span></span><span class=line><span class=cl>test there_are_over_3000_paths_and_the_top_10_are_in_the_thousands ... ok
+</span></span><span class=line><span class=cl>test over_150_single_hit_wp_paths_fill_the_end_of_the_output ... ok
+</span></span><span class=line><span class=cl>test only_checkout_complete_pages_return_502_each_called_1_to_4_times ... ok
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.19s
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>     Running unittests src/lib.rs (target/debug/deps/logtally_core-e9715624f69ce928)
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>running 1 test
+</span></span><span class=line><span class=cl>test tests::group_puts_a_comma_every_3_digits_from_the_right ... ok
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>     Running tests/stages.rs (target/debug/deps/stages-05688a72b576f0d4)
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>running 3 tests
+</span></span><span class=line><span class=cl>test the_default_output_is_20_rows_with_no_502_row_and_no_footer ... ok
+</span></span><span class=line><span class=cl>test snippets_are_what_the_command_prints ... ok
+</span></span><span class=line><span class=cl>test progress_moved_to_stderr_but_is_still_there_when_both_streams_are_read_together ... ok
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.43s
+</span></span></code></pre></td></tr></table></div></div><p>15件が新しい <code>logtally</code>、9件が元の <code>logtally</code>、1件が桁区切り、3件が最初の版のテストだ。元の道具のテストは、今夜見たことを確かめている。先頭と末尾の5,000字に 502 の行が無いこと。上位20件にも無いこと。</p><p>奏は、仕掛けをわざと壊して、テストが落ちることも確かめていた。5通りの壊し方で、どれもテストが落ちた。最終行を外すと11件、<code>status:</code> を表示中の20件だけで数えるようにすると5件が落ちた。進捗を TTY の判定なしで標準エラー出力に出すと3件、<code>--status</code> を無視すると3件が落ちた。<code>BrokenPipe</code> で止まるようにすると、2件が落ちた。最後の <code>flush()</code> の結果を見ないようにしても、どのテストも落ちない。パイプが閉じたときは、見ても見なくても同じ成功になるからだ。それ以外の書き込みの失敗は、手元の macOS では作れなかった。</p><p>芦原さんが、キーを打つ手を止めずに訊いた。</p><p>「AI は、自分で <code>| head -50</code> を付けて呼ぶこともありますよね。長くなりそうだと思ったら。そのとき、新しい <code>logtally</code> は、元のと何が違うんですか」</p><p>明日の一般販売の夜は、芦原さん一人で AI と向き合う。俺にも奏にも、そこは手伝えない。</p><p>奏は答えずに、2つの <code>logtally</code> を <code>| head -1</code> につないで並べた。パイプは、前のコマンドの標準出力を、次のコマンドの標準入力につなぐ記号だ。<code>head -1</code> は、先頭の1行だけを受け取って終わる。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-bash data-lang=bash><span class=line><span class=cl>logtally access.log <span class=p>|</span> head -1
+</span></span></code></pre></td></tr></table></div></div><p>元の <code>logtally</code> は、1行目に <code>scanned 5,000 lines...</code> を出した。その後に、標準エラー出力へこう出た。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>thread &#39;main&#39; (35977678) panicked at library/std/src/io/stdio.rs:1165:9:
+</span></span><span class=line><span class=cl>failed printing to stdout: Broken pipe (os error 32)
+</span></span><span class=line><span class=cl>note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+</span></span></code></pre></td></tr></table></div></div><p>終了コードは101。新しい <code>logtally</code> は、<code> 80,000 /api/v1/events/poll</code> の1行を出して、何も言わずに0で終わった。</p><p>俺は、元の道具のほうを読んだ。</p><p>「<code>head</code> は、黙って切るんです。何件のうちの何件かは言わない。それに、元の道具は、パイプの先が閉じると落ちる」</p><p><code>head</code> は1行を受け取ると、さっさと終わってパイプを閉じる。Rust のプログラムは、パイプが閉じても、シグナルで黙って終わることはない。代わりに書き込みの失敗が返り、<code>println!</code> はそれを受けて panic する。panic は、プログラムが続けられなくなって止まることで、Rust ではそのとき終了コード101で終わる。</p><p>「AI の目には、これはエラーです。0じゃないし、<code>panicked</code> って出てる。集計が失敗したと思って、たぶん呼び直すか、別の手を探しはじめます。本当は、欲しい1行はもう受け取ってるのに」</p><p>新しいほうが黙って0で終わるのは、<code>main</code> の最後の <code>BrokenPipe</code> の分岐のおかげだ。欲しい分を受け取った相手が先に閉じたのは、失敗ではない。</p><p>「<code>-50</code> なら、新しいほうは丸ごと通ります。21行しかないから。最後の行まで、AI に届く」</p><p>俺がそう続けると、奏が短く頷いた。元のほうは、先頭の127行が進捗だ。<code>head -50</code> で受け取れるのは、<code>scanned</code> の行だけになる。</p><p>芦原さんは、それを聞いて、指を止めた。</p><p>「つまり、道具のほうが先に小さくして、何件のうちの何件かも道具のほうが言っておく」</p><p>「そうです」</p><p>奏が答えた。</p><p>それでも、1つ引っかかっていた。</p><p>「奏。AI が最終行を読まなかったら、同じじゃないか。21行もらって、上の20行だけ見て答えたら」</p><p>「読まないのは、止められないよ」</p><p>奏は、あっさり言った。</p><p>「でも、必ず文脈に入る場所には置ける。省かれる場所には置かない。そこまでが、道具の仕事」</p><p>道具で防げるもの、見えるが防げないもの、見えもしないもの。芦原さんのメールの画面を横目に、俺は順に数えた。</p><p>防げるのは、道具の出力が呼び手の上限を超えて、どこかで黙って切られることだ。既定の出力は21行に収まる。切られた部分を全体と取り違えることも防げる。最終行が、何件のうちの何件かを告げる。見えなかった部分に何があるかを知らないまま答えることも防げる。最終行が、全体のステータスの内訳を告げるからだ。進捗の行が AI の文脈を占めることも、もう無い。</p><p>最終行には出ているのに、道具の側では防げないものが1つある。AI が最終行を読まずに答えることだ。最終行は、答えの材料を渡す。でも、読ませることはできない。</p><p>最終行にも出ないものもある。内訳に出ない種類の異常だ。ステータスは 200 なのに、返した中身が壊れている、という場合だ。AI が <code>--all</code> を付けて、全部を呼び込むことも止められない。集計している途中でログが増えることもある。一覧が動いている途中で、続きを抜けも重複もなく取る話は、<a class=link href=/2026/12/10/070705/>カーソルページングの回</a>の領分になる。</p><p>後日の話になる。2026年の12月に入ってから、俺は同じ形の出力を手元で作り、いくつかの AI エージェントに渡してみた。あるエージェントは、長い出力の多くをファイルに残してパスを返し、返さないときも AI が自分で出力をファイルに落として読み直した。出力の形を3つ変えて計45回、AI はどれも正しく答えた。別のエージェントは、ソースを読むと中ほどを省く作りになっていた。こちらは3回だけ試し、そのうち2回、AI は残った部分を全体として答えた。回数が違うので、2つを同じ重さでは比べられない。最終行に件数を足した出力では、どちらも部分と全体を取り違えなかった。</p><p>同じころ、手元の <code>gh</code>（2.107.0）でも確かめた。issue の一覧を端末で取ると、「Showing 3 of 1100 open issues in cli/cli」のような1行が先頭に出る。パイプにつなぐと、その行は出ない。端末の人には何件のうちの何件かを言い、エージェントには言わない作りだ。人には告げて、AI には告げない道具は、よく使うものの中にもある。</p><p>端末の経路は、テストでは確かめられない。テストは、いつもパイプで呼ぶからだ。だから端末で、手で走らせて確かめた。標準エラー出力が端末なら、進捗の行が127行出る。<code>--quiet</code> を付けると、0行になる。</p><p>奏の端末で、長かったビルドがやっと終わった。奏は流れ終わった結果を上から一度だけ見て、画面を閉じた。</p><p>芦原さんの AI が、最後の一覧を出していた。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-bash data-lang=bash><span class=line><span class=cl>logtally --status <span class=m>502</span> --all access.log
+</span></span></code></pre></td></tr></table></div></div><p>41件の注文番号が、件数の多い順に並んでいる。最終行は <code>showing 41 of 41 paths with 502</code> で始まっていた。</p><p>芦原さんは下へ戻らなかった。PC を工房のカウンターに移して、購入者へのメールを書きはじめた。宛先を書くたびに、一覧の注文番号と見比べている。</p><p>下の演奏が終わった。拍手が鉄の扉越しにくぐもって届き、やがて機材を運ぶ音と、マイクを叩く音に替わる。転換の時間だ。</p><p>俺は店番の机で、<code>logtally</code> の裏蓋に貼るシールを書いた。コマンドの名前、受け取るもの、出すもの、終了コード。そこまでは、手が勝手に進んだ。</p><p>「しないこと」の欄で、ペンが止まった。</p><p>全部を出すこと、と書けば、まるで出し惜しみする道具みたいに読める。俺は今夜、踊り場でそう思い込んでいた。ペンの尻で机を2回叩いて、それから書いた。全件を既定で出すこと。切ったことを黙ること。2つ目のほうが、大事だった。</p><p>月曜に、権限一覧の CLI を開こう。全部で何件かを、最後の1行に出す。手帳には書かなかった。頭の中で決めた。</p><p>芦原さんが PC を閉じたのは、22時を回った頃だった。奏と俺に頭を下げて、鉄の扉を出ていく。帰りがけ、踊り場の隅に立てかけた段ボールを、何も言わずに下まで持って降りてくれた。</p><h2 id=裏蓋のシール>裏蓋のシール</h2><ul><li><strong>コマンド</strong>: <code>logtally</code></li><li><strong>外出しした苦手</strong>（AI がつまずいた点）: 全件の出力の一部だけを受け取り、それを全体と取り違えること（人向けに全部を出していた集計を、何件のうちの何件かを告げる形に直した）</li><li><strong>IN</strong>（入力）: ログのファイル、<code>--status CODE</code>、<code>--limit N</code>、<code>--all</code>、<code>--quiet</code></li><li><strong>OUT</strong>（出力）: stdout に上位20件と、件数・ステータスの内訳・絞り込み方の最終行、stderr に進捗（端末のときだけ）と使い方の誤り</li><li><strong>LED</strong>（終了コード）: <code>0</code> = 集計した（切ったときも） / <code>2</code> = 使い方の誤り</li><li><strong>しないこと</strong>: 全件を既定で出すこと、切ったことを黙ること</li><li><strong>効く場面</strong>: 一覧や集計を AI に呼ばせるとき。出力の切り詰めと件数の明示で、既定の量を決め、何件のうちの何件かを必ず告げる</li></ul><p>これまでの小箱（前の回のコマンド）: <a class=link href=/2026/12/20/070705/><code>count</code></a>・<a class=link href=/2026/12/21/070705/><code>when</code></a></p></section><footer class=article-footer><section class=article-tags><a href=/tags/cli/>Cli</a>
+<a href=/tags/coding-agent/>Coding-Agent</a>
+<a href=/tags/rust/>Rust</a>
+<a href=/tags/output-truncation/>Output-Truncation</a>
+<a href=/tags/context-overflow/>Context-Overflow</a>
+<a href=/tags/stderr/>Stderr</a>
+<a href=/tags/access-log/>Access-Log</a>
+<a href=/tags/code-pedalsmith/>Code-Pedalsmith</a></section><nav class=series-nav-container aria-label=シリーズ連載ナビゲーション><div class=series-nav-header><span class=series-badge>連載</span>
+<a href=/2026/12/20/060705/ class=series-title>コードペダルスミス</a><span class=series-count>第3話 / 全8話</span></div><div class=series-nav-grid><a href=/2026/12/21/070705/ class="series-nav-card prev" rel=prev><span class=series-nav-direction>← 前の話</span>
+<span class=series-nav-card-title>朝8時、AIに「今日は何日？」と訊いたら、昨日の日付が返ってきた</span>
+</a><a href=/2026/12/20/060705/ class=series-nav-toc-btn><span>連載目次</span>
+</a><a href=/2026/12/23/070705/ class="series-nav-card next" rel=next><span class=series-nav-direction>次の話 →</span>
+<span class=series-nav-card-title>AIに在庫表から発注リストを作らせたら、棚に20鉢ある植物まで発注しかけた</span></a></div></nav></footer></article><aside class=related-content--wrapper><h2 class=section-title>関連するコンテンツ</h2><div class=related-content><div class="flex article-list--tile"><article class=has-image><a href=/2026/12/24/070705/><div class=article-image><img src=/public_images/2026/code-pedalsmith-exit-code-partial-failure/header.webp loading=lazy data-key data-hash=/public_images/2026/code-pedalsmith-exit-code-partial-failure/header.webp></div><div class=article-details><h2 class=article-title>AIに物件写真を一括変換させたら、変換に失敗した3枚を抜いたまま掲載した</h2></div></a></article><article class=has-image><a href=/2026/12/27/070705/><div class=article-image><img src=/public_images/2026/code-pedalsmith-did-you-mean-flag/header.webp loading=lazy data-key data-hash=/public_images/2026/code-pedalsmith-did-you-mean-flag/header.webp></div><div class=article-details><h2 class=article-title>AIに撮影スタジオの予約を入れさせたら、頼まれた機材が台帳から抜けていた</h2></div></a></article><article class=has-image><a href=/2026/12/26/070705/><div class=article-image><img src=/public_images/2026/code-pedalsmith-example-first-help/header.webp loading=lazy data-key data-hash=/public_images/2026/code-pedalsmith-example-first-help/header.webp></div><div class=article-details><h2 class=article-title>AIに用語集へ訳語を登録させたら、英語と日本語が逆に入っていた</h2></div></a></article><article class=has-image><a href=/2026/12/25/070705/><div class=article-image><img src=/public_images/2026/code-pedalsmith-non-interactive-cli/header.webp loading=lazy data-key data-hash=/public_images/2026/code-pedalsmith-non-interactive-cli/header.webp></div><div class=article-details><h2 class=article-title>AIに古い録音を消させたら、確認に誰も答えず1件も消えないまま「完了」した</h2></div></a></article><article class=has-image><a href=/2026/12/23/070705/><div class=article-image><img src=/public_images/2026/code-pedalsmith-json-output-stderr-split/header.webp loading=lazy data-key data-hash=/public_images/2026/code-pedalsmith-json-output-stderr-split/header.webp></div><div class=article-details><h2 class=article-title>AIに在庫表から発注リストを作らせたら、棚に20鉢ある植物まで発注しかけた</h2></div></a></article></div></div></aside><div class=disqus-container><div id=disqus_thread></div><script>window.disqus_config=function(){},function(){if(["localhost","127.0.0.1"].indexOf(window.location.hostname)!=-1){document.getElementById("disqus_thread").innerHTML="Disqus comments not available by default when the website is previewed locally.";return}var t=document,e=t.createElement("script");e.async=!0,e.src="//nqounet.disqus.com/embed.js",e.setAttribute("data-timestamp",+new Date),(t.head||t.body).appendChild(e)}()</script><noscript>Please enable JavaScript to view the <a href=https://disqus.com/?ref_noscript>comments powered by Disqus.</a></noscript><a href=https://disqus.com class=dsq-brlink>comments powered by <span class=logo-disqus>Disqus</span></a></div><style>.disqus-container{background-color:var(--card-background);border-radius:var(--card-border-radius);box-shadow:var(--shadow-l1);padding:var(--card-padding)}</style><script>window.addEventListener("onColorSchemeChange",e=>{typeof DISQUS=="object"&&DISQUS.reset({reload:!0})})</script><footer class=site-footer><section class=copyright>&copy;
+2000 -
+2026 設計パターンを疑え</section><section class=powerby>システム開発・AIワークフローのご相談は <a href=https://www.meetsource.work/#contact target=_blank rel=noopener>Meetsource</a> へ<br><a href=https://gohugo.io/ target=_blank rel=noopener>Hugo</a> で構築されています。<br>テーマ <b><a href=https://github.com/CaiJimmy/hugo-theme-stack target=_blank rel=noopener data-version=3.29.0>Stack</a></b> は <a href=https://jimmycai.com target=_blank rel=noopener>Jimmy</a> によって設計されています。</section></footer><div class=pswp tabindex=-1 role=dialog aria-hidden=true><div class=pswp__bg></div><div class=pswp__scroll-wrap><div class=pswp__container><div class=pswp__item></div><div class=pswp__item></div><div class=pswp__item></div></div><div class="pswp__ui pswp__ui--hidden"><div class=pswp__top-bar><div class=pswp__counter></div><button class="pswp__button pswp__button--close" title="Close (Esc)"></button>
+<button class="pswp__button pswp__button--share" title=Share></button>
+<button class="pswp__button pswp__button--fs" title="Toggle fullscreen"></button>
+<button class="pswp__button pswp__button--zoom" title="Zoom in/out"></button><div class=pswp__preloader><div class=pswp__preloader__icn><div class=pswp__preloader__cut><div class=pswp__preloader__donut></div></div></div></div></div><div class="pswp__share-modal pswp__share-modal--hidden pswp__single-tap"><div class=pswp__share-tooltip></div></div><button class="pswp__button pswp__button--arrow--left" title="Previous (arrow left)">
+</button>
+<button class="pswp__button pswp__button--arrow--right" title="Next (arrow right)"></button><div class=pswp__caption><div class=pswp__caption__center></div></div></div></div></div><script src=https://cdn.jsdelivr.net/npm/photoswipe@4.1.3/dist/photoswipe.min.js integrity="sha256-ePwmChbbvXbsO02lbM3HoHbSHTHFAeChekF1xKJdleo=" crossorigin=anonymous defer></script><script src=https://cdn.jsdelivr.net/npm/photoswipe@4.1.3/dist/photoswipe-ui-default.min.js integrity="sha256-UKkzOn/w1mBxRmLLGrSeyB4e1xbrp4xylgAWb3M42pU=" crossorigin=anonymous defer></script><link rel=stylesheet href=https://cdn.jsdelivr.net/npm/photoswipe@4.1.3/dist/default-skin/default-skin.min.css crossorigin=anonymous><link rel=stylesheet href=https://cdn.jsdelivr.net/npm/photoswipe@4.1.3/dist/photoswipe.min.css crossorigin=anonymous></main></div><script src=https://cdn.jsdelivr.net/npm/node-vibrant@3.1.6/dist/vibrant.min.js integrity="sha256-awcR2jno4kI5X0zL8ex0vi2z+KMkF24hUW8WePSA9HM=" crossorigin=anonymous></script><script type=text/javascript src=/ts/main.1e9a3bafd846ced4c345d084b355fb8c7bae75701c338f8a1f8a82c780137826.js defer></script><script>(function(){const e=document.createElement("link");e.href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700&display=swap",e.type="text/css",e.rel="stylesheet",document.head.appendChild(e)})()</script></body></html>
