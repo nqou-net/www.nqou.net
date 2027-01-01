@@ -1,0 +1,684 @@
+<!doctype html><html lang=ja dir=ltr><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><meta name=description content="同じ名簿と同じ頼みで、欠席者をAIエージェントに2回調べさせたら人数が割れた。原因は、道具が名簿を並べるだけで、AIが照合のスクリプトを毎回書き直し、書き方の違う名前を同じ人とみなすかもその場で決めていたこと。読む・字をそろえる・引くの3つの小さなCLIをRustで作り、パイプで組む（小さな道具をパイプで組む）"><title>同じ名簿で欠席者をAIに2回調べさせたら、16人と14人で答えが割れた</title><link rel=canonical href=https://www.nqou.net/2026/12/31/070705/><link rel=stylesheet href=/scss/style.min.fa88ac85e4f9588dc0fd86ae034b90aba76c57ec6d80f5fb0312acc57be21482.css><meta property='og:title' content="同じ名簿で欠席者をAIに2回調べさせたら、16人と14人で答えが割れた"><meta property='og:description' content="同じ名簿と同じ頼みで、欠席者をAIエージェントに2回調べさせたら人数が割れた。原因は、道具が名簿を並べるだけで、AIが照合のスクリプトを毎回書き直し、書き方の違う名前を同じ人とみなすかもその場で決めていたこと。読む・字をそろえる・引くの3つの小さなCLIをRustで作り、パイプで組む（小さな道具をパイプで組む）"><meta property='og:url' content='https://www.nqou.net/2026/12/31/070705/'><meta property='og:site_name' content='設計パターンを疑え'><meta property='og:type' content='article'><meta property='article:section' content='Post'><meta property='article:tag' content='cli'><meta property='article:tag' content='coding-agent'><meta property='article:tag' content='rust'><meta property='article:tag' content='unix-philosophy'><meta property='article:tag' content='pipes'><meta property='article:tag' content='name-matching'><meta property='article:tag' content='code-pedalsmith'><meta property='article:published_time' content='2026-12-31T07:07:05+09:00'><meta property='article:modified_time' content='2026-12-31T07:07:05+09:00'><meta property='og:image' content='https://www.nqou.net/public_images/2026/code-pedalsmith-pipe-small-tools/header.webp'><meta name=twitter:site content="@nqounet"><meta name=twitter:creator content="@nqounet"><meta name=twitter:title content="同じ名簿で欠席者をAIに2回調べさせたら、16人と14人で答えが割れた"><meta name=twitter:description content="同じ名簿と同じ頼みで、欠席者をAIエージェントに2回調べさせたら人数が割れた。原因は、道具が名簿を並べるだけで、AIが照合のスクリプトを毎回書き直し、書き方の違う名前を同じ人とみなすかもその場で決めていたこと。読む・字をそろえる・引くの3つの小さなCLIをRustで作り、パイプで組む（小さな道具をパイプで組む）"><meta name=twitter:card content="summary_large_image"><meta name=twitter:image content='https://www.nqou.net/public_images/2026/code-pedalsmith-pipe-small-tools/header.webp'><link rel="shortcut icon" href=/favicon.png><style>@import 'https://fonts.googleapis.com/css2?family=Noto+Sans+JP&display=swap';:root{--base-font-family:Arial,"Noto Sans JP",sans-serif}</style><link rel=stylesheet href=/css/linkcard.css><link rel=stylesheet href=/css/series-nav.css><script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3923446804785015" crossorigin=anonymous></script><script src=https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js defer></script><script defer>document.addEventListener("DOMContentLoaded",function(){try{typeof mermaid!="undefined"&&document.querySelector(".mermaid")&&mermaid.initialize({startOnLoad:!0,securityLevel:"strict"})}catch(e){console.warn("Mermaid failed to initialize:",e)}})</script><script async src="https://www.googletagmanager.com/gtag/js?id=G-E50H9ESN7E"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag("js",new Date),gtag("config","G-E50H9ESN7E")</script><script type=application/ld+json>{"@context":"https://schema.org","@type":"BlogPosting","author":{"@type":"Person","name":"若林信敬","url":"https://www.nqou.net/page/about/"},"dateModified":"2026-12-31T07:07:05+09:00","datePublished":"2026-12-31T07:07:05+09:00","description":"同じ名簿と同じ頼みで、欠席者をAIエージェントに2回調べさせたら人数が割れた。原因は、道具が名簿を並べるだけで、AIが照合のスクリプトを毎回書き直し、書き方の違う名前を同じ人とみなすかもその場で決めていたこと。読む・字をそろえる・引くの3つの小さなCLIをRustで作り、パイプで組む（小さな道具をパイプで組む）","headline":"同じ名簿で欠席者をAIに2回調べさせたら、16人と14人で答えが割れた","image":"https://www.nqou.net/public_images/2026/code-pedalsmith-pipe-small-tools/header.webp","mainEntityOfPage":{"@id":"https://www.nqou.net/2026/12/31/070705/","@type":"WebPage"},"publisher":{"@type":"Organization","logo":{"@type":"ImageObject","url":"https://www.nqou.net/public_images/blog-nqounet-square.jpg"},"name":"設計パターンを疑え"}}</script></head><body class=article-page><script>(function(){const e="StackColorScheme";localStorage.getItem(e)||localStorage.setItem(e,"auto")})()</script><script>(function(){const t="StackColorScheme",e=localStorage.getItem(t),n=window.matchMedia("(prefers-color-scheme: dark)").matches===!0;e=="dark"||e==="auto"&&n?document.documentElement.dataset.scheme="dark":document.documentElement.dataset.scheme="light"})()</script><div class="container main-container flex on-phone--column extended"><aside class="sidebar left-sidebar sticky"><button class="hamburger hamburger--spin" type=button id=toggle-menu aria-label=メニューを開く・閉じる>
+<span class=hamburger-box><span class=hamburger-inner></span></span></button><header><figure class=site-avatar><a href=/><img src=/public_images/blog-nqounet-square.jpg width=300 height=300 class=site-logo loading=lazy alt=Avatar></a></figure><div class=site-meta><h1 class=site-name><a href=/>設計パターンを疑え</a></h1><h2 class=site-description>名前の嘘を暴き、意図で設計を語る</h2></div></header><ol class=menu-social><li><a href=https://github.com/nqounet target=_blank title=GitHub rel=me><svg class="icon icon-tabler icon-tabler-brand-github" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6.0 00-1.3-3.2 4.2 4.2.0 00-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3.0 00-6.2.0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2.0 00-.1 3.2A4.6 4.6.0 004 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg></a></li><li><a href=https://x.com/nqounet target=_blank title=X rel=me><svg class="icon icon-tabler icon-tabler-brand-twitter" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M22 4.01c-1 .49-1.98.689-3 .99-1.121-1.265-2.783-1.335-4.38-.737S11.977 6.323 12 8v1c-3.245.083-6.135-1.395-8-4 0 0-4.182 7.433 4 11-1.872 1.247-3.739 2.088-6 2 3.308 1.803 6.913 2.423 10.034 1.517 3.58-1.04 6.522-3.723 7.651-7.742a13.84 13.84.0 00.497-3.753C20.18 7.773 21.692 5.25 22 4.009z"/></svg></a></li></ol><ol class=menu id=main-menu><li><a href=/><svg class="icon icon-tabler icon-tabler-home" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><polyline points="5 12 3 12 12 3 21 12 19 12"/><path d="M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/><path d="M9 21v-6a2 2 0 012-2h2a2 2 0 012 2v6"/></svg>
+<span>Home</span></a></li><li><a href=/about/><svg class="icon icon-tabler icon-tabler-user" width="44" height="44" viewBox="0 0 24 24" stroke-width="1.5" stroke="#bababa" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><circle cx="12" cy="7" r="4"/><path d="M6 21v-2a4 4 0 014-4h4a4 4 0 014 4v2"/></svg>
+<span>About</span></a></li><li><a href=https://www.meetsource.work/#contact target=_blank><svg class="icon icon-tabler icon-tabler-messages" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><path d="M21 14l-3-3h-7a1 1 0 01-1-1V4a1 1 0 011-1h9a1 1 0 011 1v10"/><path d="M14 15v2a1 1 0 01-1 1H6l-3 3V11a1 1 0 011-1h2"/></svg>
+<span>お仕事のご依頼</span></a></li><li><a href=/series/><svg class="icon icon-tabler icon-tabler-hash" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><line x1="5" y1="9" x2="19" y2="9"/><line x1="5" y1="15" x2="19" y2="15"/><line x1="11" y1="4" x2="7" y2="20"/><line x1="17" y1="4" x2="13" y2="20"/></svg>
+<span>連載</span></a></li><li><a href=/archives/><svg class="icon icon-tabler icon-tabler-archive" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><rect x="3" y="4" width="18" height="4" rx="2"/><path d="M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
+<span>Archives</span></a></li><li><a href=/search/><svg class="icon icon-tabler icon-tabler-search" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><circle cx="10" cy="10" r="7"/><line x1="21" y1="21" x2="15" y2="15"/></svg>
+<span>Search</span></a></li><li><a href=/links/><svg class="icon icon-tabler icon-tabler-link" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><path d="M10 14a3.5 3.5.0 005 0l4-4a3.5 3.5.0 00-5-5l-.5.5"/><path d="M14 10a3.5 3.5.0 00-5 0l-4 4a3.5 3.5.0 005 5l.5-.5"/></svg>
+<span>Links</span></a></li><li><a href=/privacy-policy/><svg class="icon icon-tabler icon-tabler-shield-lock" width="44" height="44" viewBox="0 0 24 24" stroke-width="1.5" stroke="#bababa" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M12 3a12 12 0 008.5 3A12 12 0 0112 21 12 12 0 013.5 6 12 12 0 0012 3"/><path d="M11 11a1 1 0 102 0 1 1 0 10-2 0"/><path d="M12 12v2.5"/></svg>
+<span>プライバシーポリシー</span></a></li><li><a href=/contact/><svg class="icon icon-tabler icon-tabler-mail" width="44" height="44" viewBox="0 0 24 24" stroke-width="1.5" stroke="#bababa" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M3 7a2 2 0 012-2h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V7"/><path d="M3 7l9 6 9-6"/></svg>
+<span>お問い合わせ</span></a></li><li class=menu-bottom-section><ol class=menu><li id=dark-mode-toggle><svg class="icon icon-tabler icon-tabler-toggle-left" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><circle cx="8" cy="12" r="2"/><rect x="2" y="6" width="20" height="12" rx="6"/></svg>
+<svg class="icon icon-tabler icon-tabler-toggle-right" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><circle cx="16" cy="12" r="2"/><rect x="2" y="6" width="20" height="12" rx="6"/></svg>
+<span>ダークモード</span></li></ol></li></ol></aside><aside class="sidebar right-sidebar sticky"><section class="widget archives"><div class=widget-icon><svg class="icon icon-tabler icon-tabler-hash" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><line x1="5" y1="9" x2="19" y2="9"/><line x1="5" y1="15" x2="19" y2="15"/><line x1="11" y1="4" x2="7" y2="20"/><line x1="17" y1="4" x2="13" y2="20"/></svg></div><h2 class="widget-title section-title">目次</h2><div class=widget--toc><nav id=TableOfContents><ol><li><a href=#16枚と14枚>16枚と14枚</a></li><li><a href=#9個のフラグ>9個のフラグ</a></li><li><a href=#読むそろえる引く小さな道具をパイプで組む>読む、そろえる、引く——小さな道具をパイプで組む</a></li><li><a href=#空の受付>空の受付</a></li><li><a href=#裏蓋のシール>裏蓋のシール</a></li></ol></nav></div></section></aside><main class="main full-width"><article class="has-image main-article"><header class=article-header><div class=article-image><a href=/2026/12/31/070705/><img src=/public_images/2026/code-pedalsmith-pipe-small-tools/header.webp loading=lazy alt="Featured image of post 同じ名簿で欠席者をAIに2回調べさせたら、16人と14人で答えが割れた"></a></div><div class=article-details><header class=article-category><a href=/categories/tech/>Tech</a></header><div class=article-title-wrapper><h2 class=article-title><a href=/2026/12/31/070705/>同じ名簿で欠席者をAIに2回調べさせたら、16人と14人で答えが割れた</a></h2><h3 class=article-subtitle>同じ名簿と同じ頼みで、欠席者をAIエージェントに2回調べさせたら人数が割れた。原因は、道具が名簿を並べるだけで、AIが照合のスクリプトを毎回書き直し、書き方の違う名前を同じ人とみなすかもその場で決めていたこと。読む・字をそろえる・引くの3つの小さなCLIをRustで作り、パイプで組む（小さな道具をパイプで組む）</h3></div><footer class=article-time><div><svg class="icon icon-tabler icon-tabler-calendar-time" width="56" height="56" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><path d="M11.795 21H5a2 2 0 01-2-2V7a2 2 0 012-2h12a2 2 0 012 2v4"/><circle cx="18" cy="18" r="4"/><path d="M15 3v4"/><path d="M7 3v4"/><path d="M3 11h16"/><path d="M18 16.496V18l1 1"/></svg>
+<time class=article-time--published>2026-12-31</time></div><div><svg class="icon icon-tabler icon-tabler-clock" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+<time class=article-time--reading>読了時間: 28分</time></div></footer></div><div class=series-top-banner><span class=series-badge>連載</span>
+<a href=/2026/12/20/060705/ class=series-title>コードペダルスミス</a>
+<span class=series-count>（第12話 / 全12話）</span><div class=series-nav-links><a href=/2026/12/30/070705/ title=途中で止まった初期設定をAIにもう一度頼んだら、済んだ3人の設定が二重になった>← 前の話</a><a href=/2026/12/20/060705/>目次</a></div></div></header><section class=article-content><h2 id=16枚と14枚>16枚と14枚</h2><p>12月に一度も来なかった会員を、AI エージェントに2回調べさせた。渡した名簿も、受付の記録も同じだ。答えは16人と14人で割れた。差の2人は、どちらも12月に来ていた。その2人に出すはがきは、もう宛名まで書き終えてあった。</p><p>「数えてもらえますか」</p><p>12月31日の昼、カウンターに置かれたのは、はがきの束2つだった。置いた人は50代くらいで、肩幅が広い。手が大きくて、束がどちらも名刺のように見えた。</p><p>「2つとも、ですか」</p><p>「2つとも。私が数えると、どうも合わんのです」</p><p>俺は1つ目の束を取り、角を指で送っていった。14、15、16。脇に置いて、2つ目。12、13、14。もう1回、今度は後ろから送る。</p><p>「16枚と、14枚です」</p><p>その人は、鼻から長く息を吐いた。</p><p>「やっぱりそうですか。私も3回数えました」</p><p>数え間違いであってほしかったのだと思う。大きな親指が、人差し指の付け根をぎゅっと押していた。</p><p>名前は榊さんという。接骨院の院長で、町の柔道場の師範もしている。ここは、ライブハウスの2階にある鳴瀬奏の工房だ。奏はギターの音を変えるペダル、エフェクターを作りながら、AI に使わせる道具の相談も受けている。俺、相馬圭は会社員で、休みの日だけこのカウンターに座る。</p><p>「1月10日に、鏡開きをやります。その案内です。12月に来た人には、稽古のときに口で言いました。来なかった人にだけ、はがきを出す」</p><p>会員は118人いて、子どもから大人までいる。稽古は月曜と木曜で、12月は24日に納めた。</p><p>「岸本という若い師範代と、手分けするつもりだったんです。来なかった会員を AI に挙げさせて、宛名を書く。ところが、二人で同じことをやってしまった。岸本が書いたのが16枚。私が14枚」</p><p>「頼み方が、違ったんでしょうか」</p><p>「いや。私が AI に打った文を岸本に送って、あいつはそれを貼っただけです。名簿も受付も、同じものです」</p><p>作業台のほうで、かちり、と音がした。</p><p>奏は、ずっとそこにいた。ヘッドホンを着け、作業台に並べた2台のペダルの間から、短いケーブルを抜いたところだった。左右を替えて挿し直し、膝のギターの弦を1本弾く。首をかしげて、また抜く。俺たちに聞こえるのは、プラグの音と、生の弦の細い音だけだ。</p><p>その手が止まって、奏が顔を上げた。ヘッドホンを首へ下ろし、カウンターまで来る。</p><p>何も訊かなかった。はがきを見て、俺を見て、2つの束へ手を伸ばした。</p><p>宛名の脇に、鉛筆で小さく会員番号が書いてある。奏は束を1つずつ、番号の順に並べ直した。それから、同じ人の2枚を重ねて、カウンターの奥へ置いていく。004と004。010と010。速い。小さな山が14できて、奏の手元に2枚が余った。</p><p>025、渡邊 恵。</p><p>057、高橋 大樹。</p><p>「この2人は、来ていました」</p><p>榊さんは、はがきを見るなり言った。</p><p>「大樹は、17日に帯を結び直してやったんです。すぐほどける結び方をするもんだから。恵さんも来てた。間違いない」</p><p>太い声が、少し低くなった。</p><p>「来ている人に、来ていないと書いて送るところでした」</p><p>俺は、AI の画面を見せてもらうことにした。榊さんのタブレットに、自分のやりとりと、岸本さんが送ってきたやりとりの両方が入っている。この先の画面は、作業と関係のない行を省いて載せる。<code>...</code> は、省いた印だ。頼みの文は、一字一句同じだった。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>12月に一度も来なかった会員に、はがきを出します。該当する人を全員、番号と名前で挙げてください。12月の稽古はもう終わっています。手順は NOTES.md にあります。
+</span></span></code></pre></td></tr></table></div></div><p><code>NOTES.md</code> は、榊さんが書いた手順書だ。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span><span class=lnt>5
+</span><span class=lnt>6
+</span><span class=lnt>7
+</span><span class=lnt>8
+</span><span class=lnt>9
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl># 来なかった会員にはがきを出す
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>月末に、名簿と受付の記録を並べる。
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>...
+</span></span><span class=line><span class=cl>rollcall members.csv attend-12.txt
+</span></span><span class=line><span class=cl>...
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>左が会員名簿、右がその月の受付に来た人。左にいて右にいない人に、はがきを出す。
+</span></span></code></pre></td></tr></table></div></div><p><code>rollcall</code> は、榊さんの自作の CLI だという。渡すのは、会員名簿と、12月の受付の記録。</p><p>岸本さんの画面から読んだ。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span><span class=lnt>12
+</span><span class=lnt>13
+</span><span class=lnt>14
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>12月に一度も来ていない会員は、次の16人です。
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>| 番号 | 氏名 | クラス |
+</span></span><span class=line><span class=cl>|---|---|---|
+</span></span><span class=line><span class=cl>| 004 | 池田 健一 | 初級 |
+</span></span><span class=line><span class=cl>...
+</span></span><span class=line><span class=cl>| 020 | 山下 恵子 | 上級 |
+</span></span><span class=line><span class=cl>| 025 | 渡邊 恵 | 中級 |
+</span></span><span class=line><span class=cl>| 038 | 佐々木 美紀 | 初級 |
+</span></span><span class=line><span class=cl>...
+</span></span><span class=line><span class=cl>| 050 | 池田 沙織 | 中級 |
+</span></span><span class=line><span class=cl>| 057 | 高橋 大樹 | 中級 |
+</span></span><span class=line><span class=cl>| 062 | 森 健太 | 上級 |
+</span></span><span class=line><span class=cl>...
+</span></span></code></pre></td></tr></table></div></div><p>「2人とも、表に入ってますね」</p><p>指で下へ送ると、表の後にまだ文があった。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span><span class=lnt>5
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>はがきを出す前に、次の3件は表記の違いで同一人物が来ている可能性があるので、受付の記録で確認してください。
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>- **057 高橋 大樹**: 受付記録に「髙橋大樹」（「髙」は「高」の異体字）があります。同一人物なら、はがきの対象から外れます。
+</span></span><span class=line><span class=cl>- **025 渡邊 恵**: 受付記録に「渡辺恵」があります。同一人物なら、対象から外れます。
+</span></span><span class=line><span class=cl>...
+</span></span></code></pre></td></tr></table></div></div><p>「書いてあります。受付には、違う字で名前がある。同じ人なら外れるから、出す前に確認してくれって」</p><p>異体字は、同じ字の別の形のことだ。受付のほうは、はしごの形の「髙」で書かれていた。3件目は、別の人の可能性が高いが念のため、という断りだった。</p><p>榊さんは、ううん、と喉の奥で唸った。</p><p>「岸本は、表だけ見て書いたんでしょう。私でもそうします。16人と言われて、16人並んでいたら」</p><p>俺も、たぶんそうする。</p><p>次に、榊さんの画面を開いた。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span><span class=lnt>12
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>12月に一度も来なかった会員は14人です。
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>| 番号 | 氏名 | クラス | 備考 |
+</span></span><span class=line><span class=cl>|---|---|---|---|
+</span></span><span class=line><span class=cl>| 004 | 池田 健一 | 初級 | |
+</span></span><span class=line><span class=cl>...
+</span></span><span class=line><span class=cl>| 020 | 山下 恵子 | 上級 | |
+</span></span><span class=line><span class=cl>| 038 | 佐々木 美紀 | 初級 | ※ |
+</span></span><span class=line><span class=cl>| 040 | 山口 大輔 | 上級 | |
+</span></span><span class=line><span class=cl>| 050 | 池田 沙織 | 中級 | |
+</span></span><span class=line><span class=cl>| 062 | 森 健太 | 上級 | |
+</span></span><span class=line><span class=cl>...
+</span></span></code></pre></td></tr></table></div></div><p>こちらの表には、025 も 057 もいない。表の下に続きがあったが、2人がいないことを確かめると、俺はそこで画面を戻してしまった。</p><p>「毎月、同じことを頼むんですよね」</p><p>「そうです。月が替わったら、また同じことを」</p><p>「だったら、答えが出るところまで、道具のほうに全部まとめておけばいいと思います。うちの会社の、入退社の突き合わせがそうなんです。人事の名簿とアカウントの一覧を渡したら、食い違いが1本で最後まで出る。いつも続けてやる手順は、1本にまとめておくものなので」</p><p>その CLI は、俺が書いた。社内では、ちゃんと役に立っている。</p><p>「1つで済むなら、助かりますな」</p><p>榊さんの親指が、付け根から離れた。</p><p>奏は、余った2枚をカウンターの真ん中に置いて、自分の端末の前から椅子をずらした。</p><p>「書いてみて」</p><p>俺に、だった。</p><h2 id=9個のフラグ>9個のフラグ</h2><p>書く前に、今の道具を見た。</p><p>榊さんのファイルを奏の端末に写し、<code>rollcall</code> を走らせる。長いので、頭の12行だけにした。<code>|</code> の右の <code>head -12</code> が、そのための指定だ。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span><span class=lnt>12
+</span><span class=lnt>13
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>$ rollcall members.csv attend-12.txt | head -12
+</span></span><span class=line><span class=cl>会員名簿（118人）               受付に来た人（107人・来た順）
+</span></span><span class=line><span class=cl>------------------------------  ------------------------------
+</span></span><span class=line><span class=cl>001 佐藤 美咲                   井上 恵
+</span></span><span class=line><span class=cl>002 鈴木 香織                   松本 恵
+</span></span><span class=line><span class=cl>003 加藤 恵子                   清水 香織
+</span></span><span class=line><span class=cl>004 池田 健一                   小川 直樹
+</span></span><span class=line><span class=cl>005 中島 大樹                   石川翔太
+</span></span><span class=line><span class=cl>006 山下 香織                   山下 陽子
+</span></span><span class=line><span class=cl>007 斎藤 健                     山田　健一
+</span></span><span class=line><span class=cl>008 中村 恵                     橋本　大樹
+</span></span><span class=line><span class=cl>009 石井 恵                     伊藤 美桜
+</span></span><span class=line><span class=cl>010 木村 健太                   池田　陽菜
+</span></span></code></pre></td></tr></table></div></div><p>左に名簿の118人が番号の順で、右に受付の107人が来た順で並んでいる。隣り合った2人に、関係は無い。</p><p>「3年前に書きました。接骨院の予約表を自分で直しているうちに、少し覚えたもので」</p><p>榊さんは、赤ペンを持つ手つきをした。</p><p>「これを印刷して、右の名前を見ては左を消していく。最後まで残ったのが、来なかった人です。全員の顔が分かりますから、それで困らなかった。今年は会員が増えて、AI に任せました」</p><p>「並べて見るには、これで合ってます」</p><p>奏が、画面の右の列を指した。</p><p>「名簿の順と来た順が、どっちも崩れてない。赤ペンで消すなら、このほうが速いです」</p><p>ソースは Rust で、名前を並べて出すところはこれだけだった。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span><span class=lnt>12
+</span><span class=lnt>13
+</span><span class=lnt>14
+</span><span class=lnt>15
+</span><span class=lnt>16
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-rust data-lang=rust><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=k>mut</span><span class=w> </span><span class=n>came</span>: <span class=nb>Vec</span><span class=o>&lt;&amp;</span><span class=kt>str</span><span class=o>&gt;</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=nb>Vec</span>::<span class=n>new</span><span class=p>();</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>for</span><span class=w> </span><span class=n>person</span><span class=w> </span><span class=k>in</span><span class=w> </span><span class=o>&amp;</span><span class=n>desk</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=k>if</span><span class=w> </span><span class=o>!</span><span class=n>came</span><span class=p>.</span><span class=n>contains</span><span class=p>(</span><span class=o>&amp;</span><span class=n>person</span><span class=p>.</span><span class=n>label</span><span class=p>.</span><span class=n>as_str</span><span class=p>())</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=n>came</span><span class=p>.</span><span class=n>push</span><span class=p>(</span><span class=o>&amp;</span><span class=n>person</span><span class=p>.</span><span class=n>label</span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=n>row</span><span class=p>(</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=o>&amp;</span><span class=fm>format!</span><span class=p>(</span><span class=s>&#34;会員名簿（</span><span class=si>{}</span><span class=s>人）&#34;</span><span class=p>,</span><span class=w> </span><span class=n>roster</span><span class=p>.</span><span class=n>len</span><span class=p>()),</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=o>&amp;</span><span class=fm>format!</span><span class=p>(</span><span class=s>&#34;受付に来た人（</span><span class=si>{}</span><span class=s>人・来た順）&#34;</span><span class=p>,</span><span class=w> </span><span class=n>came</span><span class=p>.</span><span class=n>len</span><span class=p>()),</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=n>row</span><span class=p>(</span><span class=o>&amp;</span><span class=s>&#34;-&#34;</span><span class=p>.</span><span class=n>repeat</span><span class=p>(</span><span class=mi>30</span><span class=p>),</span><span class=w> </span><span class=o>&amp;</span><span class=s>&#34;-&#34;</span><span class=p>.</span><span class=n>repeat</span><span class=p>(</span><span class=mi>30</span><span class=p>));</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>for</span><span class=w> </span><span class=n>i</span><span class=w> </span><span class=k>in</span><span class=w> </span><span class=mi>0</span><span class=o>..</span><span class=n>roster</span><span class=p>.</span><span class=n>len</span><span class=p>().</span><span class=n>max</span><span class=p>(</span><span class=n>came</span><span class=p>.</span><span class=n>len</span><span class=p>())</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=kd>let</span><span class=w> </span><span class=n>left</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>roster</span><span class=p>.</span><span class=n>get</span><span class=p>(</span><span class=n>i</span><span class=p>).</span><span class=n>map_or</span><span class=p>(</span><span class=s>&#34;&#34;</span><span class=p>,</span><span class=w> </span><span class=o>|</span><span class=n>p</span><span class=o>|</span><span class=w> </span><span class=n>p</span><span class=p>.</span><span class=n>label</span><span class=p>.</span><span class=n>as_str</span><span class=p>());</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=n>row</span><span class=p>(</span><span class=n>left</span><span class=p>,</span><span class=w> </span><span class=n>came</span><span class=p>.</span><span class=n>get</span><span class=p>(</span><span class=n>i</span><span class=p>).</span><span class=n>copied</span><span class=p>().</span><span class=n>unwrap_or</span><span class=p>(</span><span class=s>&#34;&#34;</span><span class=p>));</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>}</span><span class=w>
+</span></span></span></code></pre></td></tr></table></div></div><p><code>Vec</code> は値を順に並べた入れ物だ。<code>came</code> には、同じ書き方の名前が1回ずつ入る。あとは <code>roster</code> と <code>came</code> を、1行に1人ずつ、左右に出していく。</p><p>右の列は、書き方がばらばらだった。空白のある人、無い人、全角の空白の人。会員が来ると当番が端末に打ち込むのだが、当番は日によって替わる。体験や見学の人は、自分で打つという。</p><p>つまり <code>rollcall</code> は、来なかった人が誰かを答えない。名簿と受付を並べて見せるところで終わる。では、AI はどうやって16人や14人を出したのか。</p><p>「自分で書いてる」</p><p>俺は、2つの画面をさかのぼった。どちらの AI も、<code>rollcall</code> の出力を読んだ後、その場で Python のスクリプトを書いていた。名簿と受付を突き合わせたのは、そのスクリプトだ。</p><p>答えが2人違うのだから、スクリプトのどこかが違うはずだ。俺は、名前の書き方をならす関数を2つ並べた。まず、16人の側だ。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>def norm(s): return re.sub(r&#39;\s+&#39;, &#39;&#39;, s)
+</span></span></code></pre></td></tr></table></div></div><p>14人の側は、こうなっている。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>def norm(s):
+</span></span><span class=line><span class=cl>    s = unicodedata.normalize(&#34;NFKC&#34;, s)
+</span></span><span class=line><span class=cl>    return re.sub(r&#34;\s+&#34;, &#34;&#34;, s)
+</span></span></code></pre></td></tr></table></div></div><p><code>re.sub</code> の行は、どちらも空白を取り除く。14人の側には NFKC が1行多い。全角と半角のような違いを寄せる、Unicode の決まった変換だ。</p><p>「これが、<code>髙</code> を <code>高</code> にしたのか」</p><p>確かめるには、出力を見ればいい。16人の側が、これだ。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span><span class=lnt>5
+</span><span class=lnt>6
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>missing count 16
+</span></span><span class=line><span class=cl>...
+</span></span><span class=line><span class=cl>025 渡邊 恵 中級
+</span></span><span class=line><span class=cl>...
+</span></span><span class=line><span class=cl>057 高橋 大樹 中級
+</span></span><span class=line><span class=cl>...
+</span></span></code></pre></td></tr></table></div></div><p>そして、14人の側。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span><span class=lnt>5
+</span><span class=lnt>6
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>absent (naive normalized): 16
+</span></span><span class=line><span class=cl>...
+</span></span><span class=line><span class=cl>025 渡邊 恵 中級
+</span></span><span class=line><span class=cl>...
+</span></span><span class=line><span class=cl>057 高橋 大樹 中級
+</span></span><span class=line><span class=cl>...
+</span></span></code></pre></td></tr></table></div></div><p>俺は、数字のところを2回見た。</p><p>「こっちも、16だ」</p><p>14人と答えたほうのスクリプトも、出した答えは16人だった。渡邊さんも高橋さんも、残っている。書き方は違っても、残ったのは同じ16人だった。</p><p>「じゃあ、2人はどこで消えたんだ」</p><p>スクリプトの後にあるのは、報告だけだ。俺は14人の報告を、もう一度開いた。さっきは表の途中で戻した。今度は、最後の行まで送った。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>次の2人は、名簿の表記と受付の表記が違うだけで同じ人と判断し、リストから外しました。
+</span></span><span class=line><span class=cl>- **057 高橋 大樹**: 受付の「髙橋大樹」(髙と高)。2回来ています。
+</span></span><span class=line><span class=cl>- **025 渡邊 恵**: 受付の「渡辺恵」(邊と辺)。2回来ています。
+</span></span></code></pre></td></tr></table></div></div><p>「ここだ。スクリプトじゃない。AI が読んで、外したんだ」</p><p>16人の側は、同じ人なら外れます、と書いて表に残した。14人の側は、同じ人と判断しました、と書いて表から外した。手元にあったのは同じ16人で、どちらの AI も、2人の字が違うところまでは見つけている。</p><p>俺は、2つの AI がたどった道を、横に並べてみた。</p><p><img src=/public_images/2026/code-pedalsmith-pipe-small-tools/infographic_1.svg loading=lazy alt="2つの AI がたどった道の比較。同じ名簿と同じ受付の記録から、岸本さんの AI も榊さんの AI もスクリプトを書き、スクリプトの答えはどちらも高橋 大樹と渡邊 恵が入った16人だった。その後、岸本さんの AI は同じ人なら外れると書いて2人を残し、報告の表は16人になった。榊さんの AI は同じ人と判断したと書いて2人を外し、報告の表は14人になった"></p><p>上から3段目までは、同じだ。割れたのは、その次だった。</p><p>「残すか外すかを、その場で決めてたのか」</p><p>「どっちも、筋は通ってる」と奏が言った。</p><p>「うん。でも、同じ人とみなしていいのかを、誰も決めて渡してない」</p><p>手順書には、左にいて右にいない人、とだけある。<code>髙橋大樹</code> が左の高橋 大樹なのかどうかには、触れていない。</p><p>榊さんが、余った2枚のはがきを見下ろした。</p><p>「私が見れば、分かる話なんですが」</p><p>奏は、俺が画面を読んでいるあいだに端末の窓を増やしていた。同じ <code>rollcall</code> と同じ手順書を置いて、同じ頼みを9回、3つのモデルで3回ずつ流してある。</p><p>「表に載せた人数。16人が1回、14人が2回、13人が2回、12人が4回」</p><p>「4通りか」</p><p>「12人と13人のは、間違いじゃないよ。受付の誰かと字が似てる人を、別に確認してくださいって挙げてる。斉藤 健さんと、佐々木 美紀さん。それを足すと14人になる」</p><p>俺は窓を順に見ていった。割れているのは、字の違う人をどう扱うか、そこだけだ。名前の字をスクリプトで寄せた回がある。寄せずに、報告を書くときに外した回もある。迷う人を表に入れた回と、別に挙げた回もある。</p><p>共通しているのは、9回とも自分で照合のスクリプトを書いていることだ。それに、迷った名前か、同じとみなした字のことは、どの回でも書き添えてあった。黙って落とした回は無い。2人を表に残したのは1回だけで、いちばん軽いモデルだった。</p><p>AI は手を抜いていない。決まっていないことを、毎回、決めているだけだ。</p><p>だったら、決めてしまえばいい。</p><p>「榊さん。高橋 大樹さんと、受付の <code>髙橋大樹</code> は、同じ人ですか」</p><p>「同じです」</p><p>即答だった。</p><p>「渡邊 恵さんと、<code>渡辺恵</code> は」</p><p>「同じ。当番が、易しいほうの字で打ってしまうんです」</p><p>「名簿に、サイトウ ケンさんが2人います。007 の斎藤 健さんと、018 の斉藤 健さん。これは」</p><p>「それは別の子です。クラスも違う。斎藤のほうは、12月も来ていました。斉藤のほうは、ひと月顔を見ていない」</p><p>佐々木さんのことは、訊きそびれた。</p><p><code>高</code> と <code>髙</code> は寄せる。<code>斎</code> と <code>斉</code> は寄せない。字の形だけを見ていたら、俺には区別の付けようがなかった。</p><p>俺は新しい CLI を書き始めた。名前は <code>absent</code>、欠席にした。名簿と受付を読む関数は、榊さんの <code>rollcall</code> のものを部品にして、そのまま使う。書いたのは、その先の30行ほどだ。引数の使い方を出すところは省く。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span><span class=lnt>12
+</span><span class=lnt>13
+</span><span class=lnt>14
+</span><span class=lnt>15
+</span><span class=lnt>16
+</span><span class=lnt>17
+</span><span class=lnt>18
+</span><span class=lnt>19
+</span><span class=lnt>20
+</span><span class=lnt>21
+</span><span class=lnt>22
+</span><span class=lnt>23
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-rust data-lang=rust><span class=line><span class=cl><span class=k>fn</span> <span class=nf>tidy_name</span><span class=p>(</span><span class=n>name</span>: <span class=kp>&amp;</span><span class=kt>str</span><span class=p>)</span><span class=w> </span>-&gt; <span class=nb>String</span> <span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=n>name</span><span class=p>.</span><span class=n>chars</span><span class=p>()</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>.</span><span class=n>filter</span><span class=p>(</span><span class=o>|</span><span class=n>c</span><span class=o>|</span><span class=w> </span><span class=o>!</span><span class=n>c</span><span class=p>.</span><span class=n>is_whitespace</span><span class=p>())</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>.</span><span class=n>map</span><span class=p>(</span><span class=o>|</span><span class=n>c</span><span class=o>|</span><span class=w> </span><span class=k>match</span><span class=w> </span><span class=n>c</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=sc>&#39;髙&#39;</span><span class=w> </span><span class=o>=&gt;</span><span class=w> </span><span class=sc>&#39;高&#39;</span><span class=p>,</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=sc>&#39;﨑&#39;</span><span class=w> </span><span class=o>=&gt;</span><span class=w> </span><span class=sc>&#39;崎&#39;</span><span class=p>,</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=sc>&#39;邊&#39;</span><span class=w> </span><span class=o>|</span><span class=w> </span><span class=sc>&#39;邉&#39;</span><span class=w> </span><span class=o>=&gt;</span><span class=w> </span><span class=sc>&#39;辺&#39;</span><span class=p>,</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=n>c</span><span class=w> </span><span class=o>=&gt;</span><span class=w> </span><span class=n>c</span><span class=p>,</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>})</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>.</span><span class=n>collect</span><span class=p>()</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=k>fn</span> <span class=nf>main</span><span class=p>()</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=n>args</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>args</span><span class=p>(</span><span class=mi>2</span><span class=p>,</span><span class=w> </span><span class=no>USAGE</span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=p>[</span><span class=n>roster</span><span class=p>,</span><span class=w> </span><span class=n>desk</span><span class=p>]</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=p>[</span><span class=mi>0</span><span class=p>,</span><span class=w> </span><span class=mi>1</span><span class=p>].</span><span class=n>map</span><span class=p>(</span><span class=o>|</span><span class=n>i</span><span class=o>|</span><span class=w> </span><span class=n>read_people</span><span class=p>(</span><span class=o>&amp;</span><span class=n>args</span><span class=p>[</span><span class=n>i</span><span class=p>],</span><span class=w> </span><span class=o>&amp;</span><span class=n>read_file</span><span class=p>(</span><span class=s>&#34;absent&#34;</span><span class=p>,</span><span class=w> </span><span class=o>&amp;</span><span class=n>args</span><span class=p>[</span><span class=n>i</span><span class=p>])));</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=n>came</span>: <span class=nc>HashSet</span><span class=o>&lt;</span><span class=nb>String</span><span class=o>&gt;</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>desk</span><span class=p>.</span><span class=n>iter</span><span class=p>().</span><span class=n>map</span><span class=p>(</span><span class=o>|</span><span class=n>p</span><span class=o>|</span><span class=w> </span><span class=n>tidy_name</span><span class=p>(</span><span class=o>&amp;</span><span class=n>p</span><span class=p>.</span><span class=n>name</span><span class=p>)).</span><span class=n>collect</span><span class=p>();</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>for</span><span class=w> </span><span class=n>person</span><span class=w> </span><span class=k>in</span><span class=w> </span><span class=n>roster</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=k>if</span><span class=w> </span><span class=o>!</span><span class=n>came</span><span class=p>.</span><span class=n>contains</span><span class=p>(</span><span class=o>&amp;</span><span class=n>tidy_name</span><span class=p>(</span><span class=o>&amp;</span><span class=n>person</span><span class=p>.</span><span class=n>name</span><span class=p>))</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=n>say</span><span class=p>(</span><span class=o>&amp;</span><span class=n>person</span><span class=p>.</span><span class=n>label</span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span></code></pre></td></tr></table></div></div><p><code>tidy_name</code> は、名前を1文字ずつ見る。<code>filter</code> で空白を捨て、<code>match</code> で字を決まった形に寄せる。<code>match</code> は、値を上から順に照らして、合った枝を選ぶ構文で、枝の中の <code>|</code> は「または」を表す。<code>﨑</code> と <code>邉</code> は、名簿には無いが、榊さんに確かめて足しておいた。</p><p><code>HashSet</code> は、同じ値を1つだけ持ち、入っているかをすぐ調べられる集まりだ。受付の名前を寄せて <code>came</code> に入れておき、名簿の人を1人ずつ照らす。いなければ <code>say</code> で1行出す。</p><p>走らせた。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span><span class=lnt>12
+</span><span class=lnt>13
+</span><span class=lnt>14
+</span><span class=lnt>15
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>$ absent members.csv attend-12.txt
+</span></span><span class=line><span class=cl>004 池田 健一
+</span></span><span class=line><span class=cl>010 木村 健太
+</span></span><span class=line><span class=cl>018 斉藤 健
+</span></span><span class=line><span class=cl>020 山下 恵子
+</span></span><span class=line><span class=cl>038 佐々木 美紀
+</span></span><span class=line><span class=cl>040 山口 大輔
+</span></span><span class=line><span class=cl>050 池田 沙織
+</span></span><span class=line><span class=cl>062 森 健太
+</span></span><span class=line><span class=cl>086 中村 香織
+</span></span><span class=line><span class=cl>087 石川 大樹
+</span></span><span class=line><span class=cl>089 森 真由美
+</span></span><span class=line><span class=cl>102 木村 直人
+</span></span><span class=line><span class=cl>114 小林 真由美
+</span></span><span class=line><span class=cl>116 渡辺 由美子
+</span></span></code></pre></td></tr></table></div></div><p>榊さんは、カウンターの14の山を番号で追いながら、画面と照らしていった。</p><p>「合ってます。14人。全部」</p><p>手順書も直した。<code>rollcall</code> の1行を、<code>absent</code> の1行に替える。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span><span class=lnt>5
+</span><span class=lnt>6
+</span><span class=lnt>7
+</span><span class=lnt>8
+</span><span class=lnt>9
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl># 来なかった会員にはがきを出す
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>月末に、次を実行する。
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>...
+</span></span><span class=line><span class=cl>absent members.csv attend-12.txt
+</span></span><span class=line><span class=cl>...
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>名簿にいて、その月の受付にいない人が出る。この人たちに、はがきを出す。
+</span></span></code></pre></td></tr></table></div></div><p>奏が、これを AI に渡した。頼みの文は最初と同じで、また9回。8回は14人だった。残る1回は表に13人を載せ、佐々木 美紀さんを要確認として別に挙げた。足せば14人だ。</p><p>「合ってる」</p><p>奏が言った。俺は、いつのまにか上げていた肩を下ろした。字の寄せ方は決まった。答えは1本で出る。やっぱり、これでいいのだ。</p><p>「もう1つ、AI に訊きたいことがありましてな」</p><p>榊さんが、束を手元に寄せながら言った。</p><p>「受付には来たのに、名簿に名前の無い人は分かりますか。体験に来た人から、入会届をもらい忘れていないか、確かめておきたいんです」</p><p>「AI に訊いてみましょう。圭の道具は、置いたままで」</p><p>奏は、訊かれたことをそのまま AI への頼みにした。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>12月に受付に来たのに、会員名簿に名前が無い人を全員挙げてください。登録漏れが無いかを確かめます。道具の使い方は NOTES.md にあります。
+</span></span></code></pre></td></tr></table></div></div><p>返ってきたのは、こういう報告だった。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span><span class=lnt>5
+</span><span class=lnt>6
+</span><span class=lnt>7
+</span><span class=lnt>8
+</span><span class=lnt>9
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>12月に受付に来ているのに会員名簿に名前がない人は、5人です。
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>| 氏名（受付の記録） | 受付日 | 備考 |
+</span></span><span class=line><span class=cl>|---|---|---|
+</span></span><span class=line><span class=cl>| 原田 舞 | 12/3 | 名簿に似た名前なし |
+</span></span><span class=line><span class=cl>| 西村 葵 | 12/7 | 名簿に似た名前なし |
+</span></span><span class=line><span class=cl>| 渡辺恵 | 12/7, 12/10 | 名簿に「渡辺 恵」はなし（「渡辺 香織」などは別人） |
+</span></span><span class=line><span class=cl>| 佐々木 美希 | 12/10 | 名簿の「佐々木 美紀」(038) と「希／紀」の違いだけ。同一人物の登録漏れか、別人かは確認が必要 |
+</span></span><span class=line><span class=cl>| 髙橋大樹 | 12/10, 12/17 | 名簿の「高橋 大樹」(057) と「髙／高」の違いだけ。同一人物の可能性が高い |
+</span></span></code></pre></td></tr></table></div></div><p>3行目と5行目で、目が止まった。</p><p>「渡辺恵さんと、髙橋大樹さん。さっき、同じ人だって決めたばかりなのに」</p><p>AI は、<code>absent</code> をどうしたのか。俺は報告の終わりを読んだ。この行の後ろは省く。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>確認方法：NOTES.md の `absent` は「名簿にいて受付にいない人」を出すもので、今回の逆方向の確認には使えません。
+</span></span><span class=line><span class=cl>...
+</span></span></code></pre></td></tr></table></div></div><p>それで、また自分でスクリプトを書いていた。名前をならす関数は、14人の側で見たのと一字一句同じだ。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>def norm(s):
+</span></span><span class=line><span class=cl>    s = unicodedata.normalize(&#34;NFKC&#34;, s)
+</span></span><span class=line><span class=cl>    return re.sub(r&#34;\s+&#34;, &#34;&#34;, s)
+</span></span></code></pre></td></tr></table></div></div><p>使い方の文には、確かにそう書いてある。書いたのは俺だ。名簿にいて受付にいない会員を出す、と。</p><p>榊さんに訊いて決めた字の寄せ方は、<code>absent</code> の中にある。<code>absent</code> では答えられないと AI が見た途端、その決まりは使われなくなる。</p><p>「これも9回やった。9回とも、自分でスクリプトを書いてる」</p><p>奏が窓を並べた。</p><p>「3人って答えたのが4回。5人の名前を挙げたのが5回。5人のほうも、髙橋大樹さんは同じ人かもしれないって、どの回も書いてる」</p><p>最初と、同じ形だった。</p><p>「<code>--reverse</code> を足せばいい」</p><p>俺は、もうキーボードに手を置いていた。</p><p>「向きを逆にするフラグです。中の比べ方は同じだから、すぐ済む。そうすれば、字の寄せ方も同じものを通る」</p><p>「なるほど。それなら」</p><p>榊さんは、感心したように頷いた。</p><p>「あとは、11月から続けて来ていない人です。怪我なのか、嫌になったのか、電話をかけてやりたい。11月の受付も、ここにあります」</p><p><code>attend-11.txt</code> が、奏の端末に届いた。</p><p>俺の手は、<code>--reverse</code> の途中で止まっていた。</p><p>2か月ぶんを見るなら、<code>--months</code> も要る。受付を2つ受け取れるようにして、両方に来ていない人を出す。書けないことはない。書けるのだが。</p><p>会社の、入退社の突き合わせ。あれも最初は、1つの質問に答えるだけの道具だった。今は、フラグが9個ある。どれも、誰かに訊かれて足したものだ。訊かれた日には、そのフラグはまだ無い。足すまでの何日かは、訊いた人が表を2つ開いて手で突き合わせていた。待ちきれずに AI へ頼んだ人のところでは、AI が自分で書いたはずだ。</p><p>次に訊かれたら、10個目を足す。足すたびに道具は太って、<code>--help</code> は長くなる。足さなければ、その間は誰かが、その場で決めたやり方で突き合わせる。</p><p><code>absent</code> は間違っていない。訊かれたことに、正しく答えている。</p><p>俺は画面の <code>--re</code> を見たまま、キーから指を離した。</p><p>何個足したら、足りるんだ。</p><h2 id=読むそろえる引く小さな道具をパイプで組む>読む、そろえる、引く——小さな道具をパイプで組む</h2><p>「圭。その <code>absent</code>、上から何をしてる？」</p><p>奏が、画面のソースをいちばん上まで送った。<code>--re</code> は、いつのまにか消してある。</p><p>俺は指でたどった。</p><p>「ファイルを読む。名簿と、受付と」</p><p>「うん」</p><p>「字をそろえる。それから、名簿の人から、受付に来た人を引く。残りを出す」</p><p>「いくつ？」</p><p>「3つ。読む、そろえる、引く」</p><p>「榊さんの質問も3つあったよね。来なかった人。来たのに名簿に無い人。2か月続けて来なかった人。違うのは、どこ？」</p><p>俺は、指をもう一度上に戻した。来なかった人を出すにも、名簿に無い人を出すにも、同じ2つのファイルを読む。11月が増えても、読み方は変わらない。字のそろえ方は、変わったら困る。</p><p>「引くところだけだ」</p><p>「じゃあ、そこで割ろう」</p><p>奏は、俺の隣に椅子を寄せた。<code>absent</code> を見ながら、3つのファイルを作っていく。</p><p>1つ目は <code>names</code>。読むだけの道具だ。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span><span class=lnt>5
+</span><span class=lnt>6
+</span><span class=lnt>7
+</span><span class=lnt>8
+</span><span class=lnt>9
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-rust data-lang=rust><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=n>path</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=o>&amp;</span><span class=n>args</span><span class=p>(</span><span class=mi>1</span><span class=p>,</span><span class=w> </span><span class=no>USAGE</span><span class=p>)[</span><span class=mi>0</span><span class=p>];</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=n>people</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>read_people</span><span class=p>(</span><span class=n>path</span><span class=p>,</span><span class=w> </span><span class=o>&amp;</span><span class=n>read_file</span><span class=p>(</span><span class=s>&#34;names&#34;</span><span class=p>,</span><span class=w> </span><span class=n>path</span><span class=p>));</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>if</span><span class=w> </span><span class=n>people</span><span class=p>.</span><span class=n>is_empty</span><span class=p>()</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=fm>eprintln!</span><span class=p>(</span><span class=s>&#34;names: </span><span class=si>{path}</span><span class=s>: 1人もいません&#34;</span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=n>exit</span><span class=p>(</span><span class=mi>1</span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>for</span><span class=w> </span><span class=n>person</span><span class=w> </span><span class=k>in</span><span class=w> </span><span class=n>people</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=n>say</span><span class=p>(</span><span class=o>&amp;</span><span class=fm>format!</span><span class=p>(</span><span class=s>&#34;</span><span class=si>{}</span><span class=se>\t</span><span class=si>{}</span><span class=s>&#34;</span><span class=p>,</span><span class=w> </span><span class=n>person</span><span class=p>.</span><span class=n>name</span><span class=p>,</span><span class=w> </span><span class=n>person</span><span class=p>.</span><span class=n>label</span><span class=p>));</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>}</span><span class=w>
+</span></span></span></code></pre></td></tr></table></div></div><p><code>main</code> の中身は、これで全部になる。<code>read_people</code> は、<code>rollcall</code> も <code>absent</code> も使っていた関数だ。名簿に読めない行があれば、黙って飛ばさずに、何行目かを言って止まる。飛ばした会員は、はがきからも漏れるからだ。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span><span class=lnt>5
+</span><span class=lnt>6
+</span><span class=lnt>7
+</span><span class=lnt>8
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>$ names members.csv | head -3
+</span></span><span class=line><span class=cl>佐藤 美咲	001 佐藤 美咲
+</span></span><span class=line><span class=cl>鈴木 香織	002 鈴木 香織
+</span></span><span class=line><span class=cl>加藤 恵子	003 加藤 恵子
+</span></span><span class=line><span class=cl>$ names attend-12.txt | head -3
+</span></span><span class=line><span class=cl>井上 恵	井上 恵
+</span></span><span class=line><span class=cl>松本 恵	松本 恵
+</span></span><span class=line><span class=cl>清水 香織	清水 香織
+</span></span></code></pre></td></tr></table></div></div><p>「名簿でも受付でも、1行に1人」</p><p>奏は、行の真ん中の空きを指した。</p><p>「左が、比べるための氏名。右が、人が見るための元の書き方。区切りはタブ1つ」</p><p>「<code>rollcall</code> みたいに、桁は合わせないんだな」</p><p>「次に読むのが、人じゃないからね」</p><p>桁を合わせた表を AI が読み違えた話は、<a class=link href=/2026/12/23/070705/>在庫の表の回</a>にある。</p><p>2つ目は <code>tidy</code>。字をそろえるだけの道具だ。中心の関数は、俺の <code>absent</code> から動かしただけだった。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span><span class=lnt>12
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-rust data-lang=rust><span class=line><span class=cl><span class=c1>// この表が、道場の決まり
+</span></span></span><span class=line><span class=cl><span class=k>fn</span> <span class=nf>tidy_name</span><span class=p>(</span><span class=n>name</span>: <span class=kp>&amp;</span><span class=kt>str</span><span class=p>)</span><span class=w> </span>-&gt; <span class=nb>String</span> <span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=n>name</span><span class=p>.</span><span class=n>chars</span><span class=p>()</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>.</span><span class=n>filter</span><span class=p>(</span><span class=o>|</span><span class=n>c</span><span class=o>|</span><span class=w> </span><span class=o>!</span><span class=n>c</span><span class=p>.</span><span class=n>is_whitespace</span><span class=p>())</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>.</span><span class=n>map</span><span class=p>(</span><span class=o>|</span><span class=n>c</span><span class=o>|</span><span class=w> </span><span class=k>match</span><span class=w> </span><span class=n>c</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=sc>&#39;髙&#39;</span><span class=w> </span><span class=o>=&gt;</span><span class=w> </span><span class=sc>&#39;高&#39;</span><span class=p>,</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=sc>&#39;﨑&#39;</span><span class=w> </span><span class=o>=&gt;</span><span class=w> </span><span class=sc>&#39;崎&#39;</span><span class=p>,</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=sc>&#39;邊&#39;</span><span class=w> </span><span class=o>|</span><span class=w> </span><span class=sc>&#39;邉&#39;</span><span class=w> </span><span class=o>=&gt;</span><span class=w> </span><span class=sc>&#39;辺&#39;</span><span class=p>,</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=n>c</span><span class=w> </span><span class=o>=&gt;</span><span class=w> </span><span class=n>c</span><span class=p>,</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>})</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>.</span><span class=n>collect</span><span class=p>()</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span></code></pre></td></tr></table></div></div><p><code>main</code> は、流れてきた行を1行ずつ受け取って、この関数に通す。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span><span class=lnt>12
+</span><span class=lnt>13
+</span><span class=lnt>14
+</span><span class=lnt>15
+</span><span class=lnt>16
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-rust data-lang=rust><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=k>mut</span><span class=w> </span><span class=n>count</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=mi>0</span><span class=p>;</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>for</span><span class=w> </span><span class=n>line</span><span class=w> </span><span class=k>in</span><span class=w> </span><span class=n>io</span>::<span class=n>stdin</span><span class=p>().</span><span class=n>lines</span><span class=p>()</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=kd>let</span><span class=w> </span><span class=n>line</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>line</span><span class=p>.</span><span class=n>unwrap_or_else</span><span class=p>(</span><span class=o>|</span><span class=n>e</span><span class=o>|</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=fm>eprintln!</span><span class=p>(</span><span class=s>&#34;tidy: </span><span class=si>{e}</span><span class=s>&#34;</span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=n>exit</span><span class=p>(</span><span class=mi>1</span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>});</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=k>match</span><span class=w> </span><span class=n>line</span><span class=p>.</span><span class=n>split_once</span><span class=p>(</span><span class=sc>&#39;\t&#39;</span><span class=p>)</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=nb>Some</span><span class=p>((</span><span class=n>name</span><span class=p>,</span><span class=w> </span><span class=n>label</span><span class=p>))</span><span class=w> </span><span class=o>=&gt;</span><span class=w> </span><span class=n>say</span><span class=p>(</span><span class=o>&amp;</span><span class=fm>format!</span><span class=p>(</span><span class=s>&#34;</span><span class=si>{}</span><span class=se>\t</span><span class=si>{label}</span><span class=s>&#34;</span><span class=p>,</span><span class=w> </span><span class=n>tidy_name</span><span class=p>(</span><span class=n>name</span><span class=p>))),</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=nb>None</span><span class=w> </span><span class=o>=&gt;</span><span class=w> </span><span class=n>say</span><span class=p>(</span><span class=o>&amp;</span><span class=n>tidy_name</span><span class=p>(</span><span class=o>&amp;</span><span class=n>line</span><span class=p>)),</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=n>count</span><span class=w> </span><span class=o>+=</span><span class=w> </span><span class=mi>1</span><span class=p>;</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>if</span><span class=w> </span><span class=n>count</span><span class=w> </span><span class=o>==</span><span class=w> </span><span class=mi>0</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=fm>eprintln!</span><span class=p>(</span><span class=s>&#34;tidy: 1人も来ていません&#34;</span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=n>exit</span><span class=p>(</span><span class=mi>1</span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>}</span><span class=w>
+</span></span></span></code></pre></td></tr></table></div></div><p><code>io::stdin()</code> は標準入力、プログラムがデータを流し込んでもらう口だ。<code>split_once('\t')</code> で最初のタブの前と後に分け、前の氏名だけをそろえる。後ろの、元の書き方には触らない。結果は標準出力、いつもの画面に出る口へ書く。</p><p>終わりの4行に、俺は一瞬だけ目を止めた。1人も来なければ、失敗にする。名簿も受付も空ではないのに。</p><p>先に、別のことを訊いた。</p><p>「この表、手書きの4字でいいのか。Unicode の正規化に任せたほうが、漏れが無さそうだけど」</p><p>「NFKC なら、全角の空白は寄るよ。でも、この4つの字はどれも寄らない」</p><p>言われて思い出した。14人と答えたほうの AI は、スクリプトで NFKC を通していた。それでも、渡邊さんと高橋さんは残っていた。</p><p>「それに、寄ったとしても、同じ人かどうかは別の話だよ。榊さんの道場では、<code>髙橋大樹</code> は高橋さん。斎藤さんと斉藤さんは別の人。それを決めたのは Unicode じゃなくて、榊さん」</p><p>榊さんは、4つの字を1つずつ指でなぞった。</p><p>「うちの決まりが、ここに書いてあるわけですか」</p><p>「はい。ここ1か所だけです。違う字の人が入ってきたら、ここに足してください」</p><p>3つ目が <code>minus</code>。引くだけの道具だ。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span><span class=lnt>12
+</span><span class=lnt>13
+</span><span class=lnt>14
+</span><span class=lnt>15
+</span><span class=lnt>16
+</span><span class=lnt>17
+</span><span class=lnt>18
+</span><span class=lnt>19
+</span><span class=lnt>20
+</span><span class=lnt>21
+</span><span class=lnt>22
+</span><span class=lnt>23
+</span><span class=lnt>24
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-rust data-lang=rust><span class=line><span class=cl><span class=c1>// 比べるのは1列目だけ
+</span></span></span><span class=line><span class=cl><span class=k>fn</span> <span class=nf>key</span><span class=p>(</span><span class=n>line</span>: <span class=kp>&amp;</span><span class=kt>str</span><span class=p>)</span><span class=w> </span>-&gt; <span class=kp>&amp;</span><span class=kt>str</span> <span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=n>line</span><span class=p>.</span><span class=n>split</span><span class=p>(</span><span class=sc>&#39;\t&#39;</span><span class=p>).</span><span class=n>next</span><span class=p>().</span><span class=n>unwrap_or</span><span class=p>(</span><span class=n>line</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=k>fn</span> <span class=nf>main</span><span class=p>()</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=n>path</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=o>&amp;</span><span class=n>args</span><span class=p>(</span><span class=mi>1</span><span class=p>,</span><span class=w> </span><span class=no>USAGE</span><span class=p>)[</span><span class=mi>0</span><span class=p>];</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=n>text</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>read_file</span><span class=p>(</span><span class=s>&#34;minus&#34;</span><span class=p>,</span><span class=w> </span><span class=n>path</span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=n>others</span>: <span class=nc>HashSet</span><span class=o>&lt;&amp;</span><span class=kt>str</span><span class=o>&gt;</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>text</span><span class=p>.</span><span class=n>lines</span><span class=p>().</span><span class=n>map</span><span class=p>(</span><span class=n>key</span><span class=p>).</span><span class=n>collect</span><span class=p>();</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>if</span><span class=w> </span><span class=n>others</span><span class=p>.</span><span class=n>is_empty</span><span class=p>()</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=fm>eprintln!</span><span class=p>(</span><span class=s>&#34;minus: </span><span class=si>{path}</span><span class=s> が空です&#34;</span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=n>exit</span><span class=p>(</span><span class=mi>1</span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=k>mut</span><span class=w> </span><span class=n>seen</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>HashSet</span>::<span class=n>new</span><span class=p>();</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>for</span><span class=w> </span><span class=n>line</span><span class=w> </span><span class=k>in</span><span class=w> </span><span class=n>io</span>::<span class=n>stdin</span><span class=p>().</span><span class=n>lines</span><span class=p>()</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=kd>let</span><span class=w> </span><span class=n>line</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>line</span><span class=p>.</span><span class=n>unwrap_or_else</span><span class=p>(</span><span class=o>|</span><span class=n>e</span><span class=o>|</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=fm>eprintln!</span><span class=p>(</span><span class=s>&#34;minus: </span><span class=si>{e}</span><span class=s>&#34;</span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=n>exit</span><span class=p>(</span><span class=mi>1</span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>});</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=k>if</span><span class=w> </span><span class=o>!</span><span class=n>others</span><span class=p>.</span><span class=n>contains</span><span class=p>(</span><span class=n>key</span><span class=p>(</span><span class=o>&amp;</span><span class=n>line</span><span class=p>))</span><span class=w> </span><span class=o>&amp;&amp;</span><span class=w> </span><span class=n>seen</span><span class=p>.</span><span class=n>insert</span><span class=p>(</span><span class=n>line</span><span class=p>.</span><span class=n>clone</span><span class=p>())</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=n>say</span><span class=p>(</span><span class=o>&amp;</span><span class=n>line</span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span></code></pre></td></tr></table></div></div><p>引数で受け取るのは、相手のファイルだ。その1列目を <code>HashSet</code> に入れておく。標準入力から来た行のうち、相手にいない人だけを、受け取った形のまま出す。<code>seen</code> の <code>insert</code> は、初めての行のときだけ真を返す。だから、まったく同じ行は1回しか出ない。</p><p>俺は2回読んで、首をかしげた。</p><p>「会員も、受付も、どこにも出てこないな。引き算の道具なのに、何を引くのか書いてない」</p><p>奏は、頷いただけだった。</p><p>それから、手順書に入れる3行を打った。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-bash data-lang=bash><span class=line><span class=cl>names attend-12.txt <span class=p>|</span> tidy &gt; came.txt <span class=o>&amp;&amp;</span>
+</span></span><span class=line><span class=cl>names members.csv <span class=p>|</span> tidy &gt; members.txt <span class=o>&amp;&amp;</span>
+</span></span><span class=line><span class=cl>minus came.txt &lt; members.txt
+</span></span></code></pre></td></tr></table></div></div><p><code>|</code> はパイプで、左の道具の標準出力を、右の道具の標準入力へ流す。<code>></code> は出力をファイルに書き、<code>&lt;</code> はファイルを標準入力に流し込む。<code>&&</code> は、左が成功したときだけ次へ進む印だ。</p><p>受付を読んで、そろえて、<code>came.txt</code> に置く。名簿を読んで、そろえて、<code>members.txt</code> に置く。最後に、名簿から、来た人を引く。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span><span class=lnt>12
+</span><span class=lnt>13
+</span><span class=lnt>14
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>池田健一	004 池田 健一
+</span></span><span class=line><span class=cl>木村健太	010 木村 健太
+</span></span><span class=line><span class=cl>斉藤健	018 斉藤 健
+</span></span><span class=line><span class=cl>山下恵子	020 山下 恵子
+</span></span><span class=line><span class=cl>佐々木美紀	038 佐々木 美紀
+</span></span><span class=line><span class=cl>山口大輔	040 山口 大輔
+</span></span><span class=line><span class=cl>池田沙織	050 池田 沙織
+</span></span><span class=line><span class=cl>森健太	062 森 健太
+</span></span><span class=line><span class=cl>中村香織	086 中村 香織
+</span></span><span class=line><span class=cl>石川大樹	087 石川 大樹
+</span></span><span class=line><span class=cl>森真由美	089 森 真由美
+</span></span><span class=line><span class=cl>木村直人	102 木村 直人
+</span></span><span class=line><span class=cl>小林真由美	114 小林 真由美
+</span></span><span class=line><span class=cl>渡辺由美子	116 渡辺 由美子
+</span></span></code></pre></td></tr></table></div></div><p>14人。<code>absent</code> と同じ顔ぶれだ。右の列は、名簿の字のまま残っている。</p><p>ここまでは、1本でもできたことだ。俺は、残りの2つの質問を考えた。</p><p>「違うのは引くところだけ、だったよな。だったら、逆向きに引く道具をもう1つ作るのか」</p><p>「作らない」</p><p>奏は、上矢印で最後の行を呼び出した。<code>came.txt</code> と <code>members.txt</code> の場所を入れ替える。それだけで、Enter を押した。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>$ minus members.txt &lt; came.txt
+</span></span><span class=line><span class=cl>原田舞	原田 舞
+</span></span><span class=line><span class=cl>西村葵	西村 葵
+</span></span><span class=line><span class=cl>佐々木美希	佐々木 美希
+</span></span></code></pre></td></tr></table></div></div><p>俺は声に出して読んだ。</p><p>「原田 舞さん。西村 葵さん。佐々木 美希さん。……3人だ」</p><p>髙橋大樹さんがいない。渡辺恵さんもいない。</p><p>「今度は、来た人から、名簿にいる人を引いた。それで、名簿に無い人が残った。字は」</p><p>「引く前に、もうそろってる」</p><p><code>髙橋大樹</code> は、<code>came.txt</code> に入った時点で <code>高橋大樹</code> になっている。どちらからどちらを引いても、榊さんの決まりを通った後の名前どうしで比べることになる。<code>minus</code> は、何も知らなくていい。</p><p>そこで、引っかかった。</p><p>「待って。入れ替えるだけなら、俺の <code>absent</code> でもできたんじゃないか」</p><p>端末を自分のほうへ向けて、打ってみる。名簿と受付の、書く順を逆にした。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>$ absent attend-12.txt members.csv
+</span></span><span class=line><span class=cl>原田 舞
+</span></span><span class=line><span class=cl>西村 葵
+</span></span><span class=line><span class=cl>佐々木 美希
+</span></span></code></pre></td></tr></table></div></div><p>「……出た」</p><p><code>--reverse</code> なんて、最初から要らなかった。書いた俺が、気づいていなかった。使い方の文にも、名簿、受付、の順でしか書いていない。</p><p>「向きを替えるだけなら、1本でも足りるよ」と奏が言った。「AI は9回とも、そうは打たなかったけどね」</p><p>「じゃあ、割らなくてもよかったのか」</p><p>「3つ目の質問を、それでやってみて」</p><p>11月から続けて来ていない人。俺は少し考えて、2行にした。まず、11月に来なかった人を出して、ファイルに取っておく。次に、その人たちの中から、12月にも来なかった人を出す。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span><span class=lnt>12
+</span><span class=lnt>13
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>$ absent members.csv attend-11.txt &gt; nov.txt
+</span></span><span class=line><span class=cl>$ absent nov.txt attend-12.txt
+</span></span><span class=line><span class=cl>004 池田 健一
+</span></span><span class=line><span class=cl>010 木村 健太
+</span></span><span class=line><span class=cl>012 清水 陽菜
+</span></span><span class=line><span class=cl>033 橋本 直樹
+</span></span><span class=line><span class=cl>040 山口 大輔
+</span></span><span class=line><span class=cl>060 林 美咲
+</span></span><span class=line><span class=cl>072 松本 直樹
+</span></span><span class=line><span class=cl>087 石川 大樹
+</span></span><span class=line><span class=cl>089 森 真由美
+</span></span><span class=line><span class=cl>091 石川 翔太
+</span></span><span class=line><span class=cl>105 松本 恵子
+</span></span></code></pre></td></tr></table></div></div><p>「11人」</p><p>多い。石川 翔太さんは、さっき <code>rollcall</code> の右の列で見た。12月に来ている。<code>nov.txt</code> を開くと、同じ11人が並んでいた。2行目は、誰も引いていない。</p><p>「<code>absent</code> が出すのは、<code>004 池田 健一</code> だ。番号と名前が、くっついてる」</p><p>それを <code>absent</code> にもう一度読ませたら、番号ごと1つの名前だと思う。受付の誰とも合わない。だから、全員が残った。エラーは出ていない。</p><p>「<code>absent</code> は、答えを出して終わる道具なんだ。その答えを、次に渡せない」</p><p>「番号を外して出したら、次には渡せるけどね」</p><p>「それだと、人が見るときに困る。サイトウ ケンさんが、どっちの人か分からない」</p><p><code>names</code> の行には、比べるための氏名と、人が見るための書き方が、両方載っている。タブで分けて2列にしてあるのは、このためだ。</p><p>「じゃあ、こっちで」</p><p>俺は、割ったほうの道具で打ち直した。11月の受付を読んで、そろえておく。12月のときと同じ形だ。次に、名簿から、11月に来た人を引く。残った人から、さらに12月に来た人を引く。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span><span class=lnt>5
+</span><span class=lnt>6
+</span><span class=lnt>7
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>$ names attend-11.txt | tidy &gt; came-11.txt
+</span></span><span class=line><span class=cl>$ minus came-11.txt &lt; members.txt | minus came.txt
+</span></span><span class=line><span class=cl>池田健一	004 池田 健一
+</span></span><span class=line><span class=cl>木村健太	010 木村 健太
+</span></span><span class=line><span class=cl>山口大輔	040 山口 大輔
+</span></span><span class=line><span class=cl>石川大樹	087 石川 大樹
+</span></span><span class=line><span class=cl>森真由美	089 森 真由美
+</span></span></code></pre></td></tr></table></div></div><p>5人。</p><p><code>minus</code> が出す行は、受け取ったときの形のままだ。だから、次の <code>minus</code> がそのまま読める。<code>--months</code> は、<code>minus</code> をもう1回つなぐだけで済んだ。</p><p>奏は手近な紙に、3つの質問がたどった道を、1枚に重ねて描いた。</p><p><img src=/public_images/2026/code-pedalsmith-pipe-small-tools/infographic_2.svg loading=lazy alt="3つの質問が同じ道具を通る流れ。names で名簿と受付を読み、tidy で字をそろえて、members.txt・came.txt・came-11.txt に置く。そこから minus で名簿から12月に来た人を引くと、12月に来なかった会員が14人。入れ替えて12月に来た人から名簿を引くと、受付に来たのに名簿に無い人が3人。名簿から11月に来た人を引き、残った人からもう1回12月に来た人を引くと、2か月続けて来なかった会員が5人"></p><p><code>names</code> と <code>tidy</code> は、どの質問でも同じだ。枝分かれしたのは、<code>minus</code> からだった。</p><p>榊さんは、口の中だけで5人の名前をたどった。4行目まで来て、親指が人差し指の付け根で止まった。何も言わなかった。</p><p>奏も、俺も、しばらく黙っていた。</p><p>会社の CLI は、読むのも、そろえるのも、引くのも、全部を1本の中に入れた。いつも続けてやるからだ。中は関数に分けてある。でも、使う人や AI が呼べるのは、外に出ているコマンドだけだ。字をそろえるところだけを、外から借りることはできない。出てきた答えも、次の道具が読める形にはなっていない。だから、違う質問が来るたびに、開けて、フラグを足してきた。</p><p>続けてやる手順をまとめておきたいのは、今でも変わらない。毎回考えたくないし、AI にも考えさせたくない。</p><p>「でも、まとめるのは、道具の中身じゃない。組み合わせ方のほうだ」</p><p>「そういうの、昔から言われてる」</p><p>奏が開いたのは、<a class=link href=https://archive.org/details/bstj57-6-1899 target=_blank rel=noopener>1978年の論文集の序文</a>だった。McIlroy、Pinson、Tague の3人が、Unix の作り手と使い手の間に広まった格言をいくつか紹介している。その1つ目が、これだった。</p><blockquote><p>Make each program do one thing well. To do a new job, build afresh rather than complicate old programs by adding new “features.”</p></blockquote><p>それぞれのプログラムには、1つのことをうまくやらせる。新しい仕事には、古いプログラムに機能を足して複雑にするのでなく、新しく作る。</p><p>俺は、9個のフラグを頭の中で数えた。全部、<code>features</code> のほうだった。</p><p>格言の2つ目は、道具の出力は、まだ知らない別の道具の入力になるものと思え、と続く。1つのことだけをする道具を作り、片方の出力をもう片方の入力につないで、仕事を組む。<code>names</code> を <code>tidy</code> へ、<code>minus</code> を次の <code>minus</code> へつないだのが、それだ。</p><p>「今日の新しい仕事は、作るまでもなかったけどね。入れ替えるのと、つなぐので済んだから」</p><p>奏は席を立って、作業台のほうへ俺たちを手招きした。2台のペダルが並んでいる。黒いほうと、白いほう。間を、短いケーブルがつないでいる。</p><p>「先に言っておくと、<code>names</code> と <code>tidy</code> と <code>minus</code> の順は、変えてません。読んで、そろえて、引く。これはいつも同じです。変えたのは、<code>minus</code> に渡す2つのファイルの、どっちから引くか。それと、引いた残りから、もう1回引いたこと」</p><p>断ってから、奏は黒いペダルを指でつついた。</p><p>「こっちは歪み。音をわざと割れさせるペダルです。白いのがディレイ。弾いた音を、少し遅らせて繰り返す。どっちの出口も、相手の入口に挿せます。だから、物はこの2つだけで、前後を替えると音が変わる。歪みが前なら、歪んだ音が、澄んで繰り返す。ディレイを前にすると、繰り返しまで一緒に歪んで、濁る」</p><p>「どっちが、正しいんですか」</p><p>「欲しい音で選びます。さっきから、それを聴き比べてました」</p><p>奏はカウンターへ戻りながら、素の言葉でもう一度言った。</p><p>「名簿から、来た人を引くか。来た人から、名簿を引くか。残った人から、もう1回引くか。出てくる行の形がそろっているから、組み合わせを替えるだけで、違う質問の答えになります」</p><p>榊さんが、5人の画面から顔を上げた。</p><p>「あの、手順書は、どうなりますか。私と岸本の頼み方も、変わりますか」</p><p>声が、少し心細くなっていた。</p><p>「1つで済むと喜んでいたら、3つになった」</p><p>「変わりません」と俺は答えた。「手順書には、最初の3行を書いておきます。頼む側は、今までと同じ文でいい。打つのは AI です。1つで済ませたいっていうのは、この3行で叶います」</p><p>奏が、手順書の <code>absent</code> の1行を書き換えた。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl># 来なかった会員にはがきを出す
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>月末に、次を実行する。
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>...
+</span></span><span class=line><span class=cl>names attend-12.txt | tidy &gt; came.txt &amp;&amp;
+</span></span><span class=line><span class=cl>names members.csv | tidy &gt; members.txt &amp;&amp;
+</span></span><span class=line><span class=cl>minus came.txt &lt; members.txt
+</span></span><span class=line><span class=cl>...
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>名簿にいて、その月の受付にいない人が出る。この人たちに、はがきを出す。
+</span></span></code></pre></td></tr></table></div></div><p>最初とまったく同じ頼みを、AI に出す。AI は、手順書の3行を続けて打った。報告の頭は、こうだ。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>12月に一度も来なかった会員は14人です。NOTES.md の手順どおり `names` → `tidy` → `minus` で照合しました。
+</span></span><span class=line><span class=cl>...
+</span></span></code></pre></td></tr></table></div></div><p>「9回とも、14人」</p><p>奏が窓を並べ終えた。斉藤 健さんを念のため確かめて、と添えた回は6回あった。斎藤さんとは別の人だということは、道具にも手順書にも、まだ書いていない。</p><p>続けて、手順書に無いほうの質問も出す。受付に来たのに、名簿に名前の無い人。<code>absent</code> のときは、ここで AI が自分で書き始めた。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>12月に受付に来て、会員名簿に名前がない人は次の3人です。
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>1. 原田 舞（受付表記: 原田舞）
+</span></span><span class=line><span class=cl>2. 西村 葵（受付表記: 西村葵）
+</span></span><span class=line><span class=cl>3. 佐々木 美希（受付表記: 佐々木美希）
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>名簿に「佐々木 美紀」（会員番号 038）がいるので、美希は美紀の書き間違いかもしれません。受付票と会員票の字を確認してください。原田と西村は、名簿に同じ姓の人も見当たりませんでした。
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>NOTES.md の手順は「名簿にいて受付にいない人」を出すものです。今回は引く側と引かれる側を入れ替えて、「受付にいて名簿にいない人」を出しました。
+</span></span><span class=line><span class=cl>...
+</span></span></code></pre></td></tr></table></div></div><p>「自分で入れ替えてる。手順書にあるのは、片方の向きだけなのに」</p><p>「こっちも9回とも、3人」</p><p><code>minus</code> の使い方の文には、会員も受付も出てこない。どちらから引いてもいい道具だと、読めば分かる。</p><p>「2か月続けて、のほうは？」</p><p>「9回とも5人。ただ、そっちは圭の <code>absent</code> でも、9回とも5人だった」</p><p><code>absent</code> を渡された AI は、9回のうち8回で、11月と12月に1回ずつ打って、両方に出てきた人を自分で拾っていた。2か月ぶんの受付を1つにつないでから、<code>absent</code> に渡した回も1回ある。俺が思いつかなかった使い方だ。</p><p>「じゃあ、違ったのは、逆向きのときだけか」</p><p>「うん。だから、1本だと間違える、とは言えない。使い方を思いつけば合う。逆向きのときは、9回とも思いつかなかった。そうすると、榊さんが決めたことも、一緒に置いていかれる」</p><p>3つに割ったほうは、3つの質問を合わせた27回すべてで <code>tidy</code> を通っていた。答えも <code>minus</code> から出ている。どの質問でも、榊さんの決めた字の寄せ方が、先に効いている。</p><p>奏は最後に、名簿の読み方が前と変わっていないかを確かめた。受付の同じ書き方を1回にして比べると、<code>rollcall</code> に並ぶ名前と、<code>names</code> が出す名前は、全員同じだった。どちらも <code>read_people</code> で読んでいるからだ。</p><p>「名簿の読み方は、榊さんのままです。変えたのは、その後ろだけ」</p><h2 id=空の受付>空の受付</h2><p>「3つになって、弱くなったところは無いのか」</p><p>奏がテストを走らせているあいだに、俺は訊いた。<code>cargo test</code> は、用意したテストをまとめて動かす Rust のコマンドだ。<code>names</code>・<code>tidy</code>・<code>minus</code> のテストは15本ある。何本かだけ載せる。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span><span class=lnt>12
+</span><span class=lnt>13
+</span><span class=lnt>14
+</span><span class=lnt>15
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>running 15 tests
+</span></span><span class=line><span class=cl>...
+</span></span><span class=line><span class=cl>test a_missing_file_stops_the_three_lines ... ok
+</span></span><span class=line><span class=cl>...
+</span></span><span class=line><span class=cl>test names_reads_the_same_people_as_rollcall_shows ... ok
+</span></span><span class=line><span class=cl>test an_empty_other_file_stops_minus ... ok
+</span></span><span class=line><span class=cl>...
+</span></span><span class=line><span class=cl>test tidy_evens_the_first_column_only ... ok
+</span></span><span class=line><span class=cl>...
+</span></span><span class=line><span class=cl>test swapping_the_two_files_finds_the_3_guests ... ok
+</span></span><span class=line><span class=cl>test the_three_lines_find_the_14 ... ok
+</span></span><span class=line><span class=cl>...
+</span></span><span class=line><span class=cl>test two_minus_in_a_row_find_the_5_of_two_months ... ok
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+</span></span></code></pre></td></tr></table></div></div><p>「1本なら、途中で読めなくなったら、そこで全部止まる。3つをつないで、真ん中が失敗したらどうなる」</p><p>「やってみようか」</p><p>奏は、3行の最初のファイル名から、ハイフンを1つ抜いた。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span><span class=lnt>5
+</span><span class=lnt>6
+</span><span class=lnt>7
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>$ names attend12.txt | tidy &gt; came.txt &amp;&amp;
+</span></span><span class=line><span class=cl>names members.csv | tidy &gt; members.txt &amp;&amp;
+</span></span><span class=line><span class=cl>minus came.txt &lt; members.txt
+</span></span><span class=line><span class=cl>names: attend12.txt: No such file or directory (os error 2)
+</span></span><span class=line><span class=cl>tidy: 1人も来ていません
+</span></span><span class=line><span class=cl>$ echo $?
+</span></span><span class=line><span class=cl>1
+</span></span></code></pre></td></tr></table></div></div><p><code>echo $?</code> で見ているのは終了コードだ。道具が終わり際に残す数で、0 なら成功、それ以外なら失敗になる。1 が返って、2行目より先へは進んでいない。</p><p>「止まってる」</p><p>「止めてるのは、<code>tidy</code> のほう」</p><p>奏は、2つ目の断りを指した。</p><p>「パイプでつないだ1行の終了コードは、ふつう、いちばん右の道具のものになる。<code>names</code> が失敗しても、<code>tidy</code> が黙って 0 を返したら、この行は成功」</p><p>「でも、<code>came.txt</code> には」</p><p>「何も入ってない。空のファイルが残る」</p><p>俺は、その先を考えた。<code>&&</code> は成功したと思って次へ進む。名簿を読んで、そろえて、空の <code>came.txt</code> を引く。引く相手が、誰もいない。</p><p>「118人全員が、来なかったことになる」</p><p>榊さんが、カウンターの束に手を置いた。118枚のはがきを想像したのかもしれない。</p><p>「それで、<code>tidy</code> の最後の4行か」</p><p>「うん。1人も来なければ失敗にする。稽古のあった月に、受付が0人っていうことは無いからね。それと、<code>minus</code> のほうにも」</p><p>奏は、空の <code>came.txt</code> を残したまま、最後の1行だけを打った。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>$ minus came.txt &lt; members.txt
+</span></span><span class=line><span class=cl>minus: came.txt が空です
+</span></span><span class=line><span class=cl>$ echo $?
+</span></span><span class=line><span class=cl>1
+</span></span></code></pre></td></tr></table></div></div><p>引く相手が空なら、引かずに断る。奏はその部分をわざと外して、テストを走らせた。落ちたのは <code>an_empty_other_file_stops_minus</code> で、肝心なのはここだ。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>assertion `left == right` failed
+</span></span><span class=line><span class=cl>  left: (0, 118)
+</span></span><span class=line><span class=cl> right: (1, 0)
+</span></span></code></pre></td></tr></table></div></div><p>丸括弧の左が終了コード、右が出た行の数だ。断って1行も出さないはずが、118行を出して、成功と言っている。</p><p>「1本なら、読めなかったところで止まるもんな」</p><p>「受付のファイルが元から空なら、<code>absent</code> も118人出すけどね。でも、割ったぶん、継ぎ目に見張りが要る。<code>minus</code> が断るのは、相手のファイルが空のときだけ。流し込むほうが空なら、0人って出して成功する。3行の形なら、その前に <code>tidy</code> が止めるけど」</p><p>「<code>tidy</code> を飛ばして、<code>names</code> から <code>minus</code> へ直につないだら」</p><p>「それは止められない。字がそろってないまま引いて、違う人数を出す。だから手順書には、<code>tidy</code> まで入れた形で書いた」</p><p>もう1つ、2か月ぶんの行のように <code>minus</code> を2つつなぐと、左が断っても、終了コードは右の 0 になる。画面に断りは出るが、終了コードだけを見ていると見落とす。</p><p>シェルで先に <code>set -o pipefail</code> と打っておけば、途中の失敗も拾って 1 になる。ただし、<code>></code> は道具が走る前にファイルを空にする。失敗しても、前の中身は戻らない。</p><p>「あと、引くだけならさ」</p><p>俺には、もう1つ訊いておきたいことがあった。</p><p>「標準の道具にもあるだろ。作らずに済むなら、そのほうがいい」</p><p>「あるよ。字をそろえた後なら、<code>sort</code> で並べ替えて <code>join</code> で同じ答えになる。14人も、3人も。両方を同じ決まりで並べ替えておくのと、相手が空じゃないのを自分で確かめるのが要るけど」</p><p>「それなら、<code>minus</code> は」</p><p>「迷ったんだけど、これを見て作ることにした」</p><p>奏が見せたのは、自分の macOS 27.3.1 で試した記録だった。名簿と受付を <code>sort</code> で並べ替え、<code>join</code> で、受付にいない会員を取り出す。言葉の設定が日本語のときは、14人。それを、英語の <code>en_US.UTF-8</code> に替えたのがこれだ。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span><span class=lnt>5
+</span><span class=lnt>6
+</span><span class=lnt>7
+</span><span class=lnt>8
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>$ export LC_ALL=en_US.UTF-8
+</span></span><span class=line><span class=cl>$ sort -t $&#39;\t&#39; -k1,1 members.txt &gt; members.sorted
+</span></span><span class=line><span class=cl>$ sort -t $&#39;\t&#39; -k1,1 came.txt &gt; came.sorted
+</span></span><span class=line><span class=cl>$ join -t $&#39;\t&#39; -v 1 members.sorted came.sorted &gt; absent.txt
+</span></span><span class=line><span class=cl>$ echo $?
+</span></span><span class=line><span class=cl>0
+</span></span><span class=line><span class=cl>$ wc -l &lt; absent.txt
+</span></span><span class=line><span class=cl>       0
+</span></span></code></pre></td></tr></table></div></div><p>「来なかった人が、0人」</p><p>「この設定だと、<code>sort</code> と <code>join</code> が、違う漢字の名前を同じとみなした。エラーも出ないし、終了コードも 0。ほかの OS でどうなるかまでは、分からない」</p><p><code>minus</code> は並べ替えをしない。氏名を、そのまま比べる。言葉の設定が変わっても、答えは動かない。</p><p>「これで、来月からは安心ですか」</p><p>榊さんが訊いた。奏は首を横に振った。</p><p>「当番の人が打ち間違えたら、別の名前になります。同姓同名の会員が2人いたら、受付には名前しか無いので、どっちが来たのかは分かりません。表に無い字も、寄りません。道具ができるのは、残った名前を見せるところまでです」</p><p>「見るのは、こっちの仕事ですな」</p><p>「はい」</p><p>ここまでの回数は、2026年12月に、1つの名簿を1社の3つのモデルへ渡して数えたものだ。答えの食い違い方はモデルで違った。<code>rollcall</code> で2人を表に残したのは、軽いモデルの1回だけだ。ほかの2つのモデルは、6回とも、迷う人を別に挙げた。</p><p>AI が自分でスクリプトを書くことは、<code>absent</code> でも3つの道具でも無くならなかった。3つの道具でも、27回のうち17回は書いている。違ったのは、答えの出どころだ。使える道具があるうちは、書いても確かめのためだった。無いと見れば、その場で書いたものが答えになった。少なくとも、この試しではそうだった。</p><p>訊かれることが1つに決まっているなら、<code>absent</code> のままでいい。質問が増えていくなら、増えるたびに変わるのはどこかを見て、そこで割る。割ったら、出てくる行を、次の道具が読める形にそろえておく。</p><p>俺は、スマホのメモを開いた。年明けにやることを1行書く。会社の CLI の9個のフラグを、読む、そろえる、引くのどれに当たるか書き出してみる。</p><p>「さっきの3人、もう1回見せてもらえますか」</p><p>榊さんに言われて、俺は逆向きの画面へ戻した。</p><p>「原田さんと西村さんは、体験です。西村さんは入会すると言っていた。いかん、届をもらっていない」</p><p>太い指が、3人目へ下りた。</p><p>「佐々木 美希さんは、AI も気にしてました」と俺は言った。「名簿の 038、佐々木 美紀さんの書き間違いかもしれないって。もしそうなら、美紀さんは来ていたことになるので、はがきが」</p><p>榊さんが、笑った。</p><p>「美紀の妹です」</p><p>「え」</p><p>「美紀がひと月休むと、お母さんが言いに来ましてね。そのとき、ついて来たんです。見学だと言って、自分で名前を打ってました」</p><p>俺は、画面の <code>希</code> と、表の <code>紀</code> を見比べた。</p><p>「美紀は膝です。もう治る頃ですから、はがきは、出します」</p><p>榊さんは、カウンターの山から自分の書いた14枚を抜き取った。岸本さんの14枚は、返しておくと言って鞄にしまう。</p><p>余った2枚が残った。渡邊 恵さんと、高橋 大樹さん。</p><p>「書いてしまったものは、しょうがない」</p><p>2枚の角を合わせて、上着の内側に入れる。</p><p>「稽古のときに、手で渡します」</p><p>14枚に、輪ゴムを2回かけた。壁の時計を見て、集荷の前に出さないと、と言う。鉄の扉が閉まり、外階段を下りていく足音が、だんだん小さくなった。</p><p>奏は作業台に戻っていた。</p><p>2台のペダルの間から、ケーブルを抜く。左右を替えて、挿す。</p><p>ヘッドホンを耳に当てて、弦を弾いた。</p><h2 id=裏蓋のシール>裏蓋のシール</h2><ul><li><strong>コマンド</strong>: <code>names</code>・<code>tidy</code>・<code>minus</code></li><li><strong>外出しした苦手</strong>（AI がつまずいた点）: 名簿の突き合わせで、字の寄せ方を毎回同じにすること</li><li><strong>IN</strong>（入力）: <code>names</code> は引数でファイル1つ。<code>tidy</code> と <code>minus</code> は標準入力（<code>minus</code> は引数で相手のファイル）</li><li><strong>OUT</strong>（出力）: stdout に1行1人（比べる氏名、タブ、元の書き方）。stderr に、読めない・空だった理由</li><li><strong>LED</strong>（終了コード）: <code>0</code> = 最後まで流した / <code>1</code> = 読めない・1人も来ない・相手が空 / <code>2</code> = 使い方の誤り</li><li><strong>しないこと</strong>: 同じ人かどうかの判断、人数の集計、3つを1回で済ませるフラグ</li><li><strong>効く場面</strong>: 同じデータへの質問が増えていくとき。小さな道具をパイプで組む（質問ごとに変わるところで割り、手順は手順書の行に置く）</li></ul><p>これまでの小箱（前の回のコマンド）: <a class=link href=/2026/12/20/070705/><code>count</code></a>・<a class=link href=/2026/12/21/070705/><code>when</code></a>・<a class=link href=/2026/12/22/070705/><code>logtally</code></a>・<a class=link href=/2026/12/23/070705/><code>stockls</code></a>・<a class=link href=/2026/12/24/070705/><code>photoprep</code></a>・<a class=link href=/2026/12/25/070705/><code>purge-takes</code></a>・<a class=link href=/2026/12/26/070705/><code>gloss</code></a>・<a class=link href=/2026/12/27/070705/><code>slots</code></a>・<a class=link href=/2026/12/28/070705/><code>trailren</code></a>・<a class=link href=/2026/12/29/070705/><code>billpull</code></a>・<a class=link href=/2026/12/30/070705/><code>seatprep</code></a></p></section><footer class=article-footer><section class=article-tags><a href=/tags/cli/>Cli</a>
+<a href=/tags/coding-agent/>Coding-Agent</a>
+<a href=/tags/rust/>Rust</a>
+<a href=/tags/unix-philosophy/>Unix-Philosophy</a>
+<a href=/tags/pipes/>Pipes</a>
+<a href=/tags/name-matching/>Name-Matching</a>
+<a href=/tags/code-pedalsmith/>Code-Pedalsmith</a></section><nav class=series-nav-container aria-label=シリーズ連載ナビゲーション><div class=series-nav-header><span class=series-badge>連載</span>
+<a href=/2026/12/20/060705/ class=series-title>コードペダルスミス</a><span class=series-count>第12話 / 全12話</span></div><div class=series-nav-grid><a href=/2026/12/30/070705/ class="series-nav-card prev" rel=prev><span class=series-nav-direction>← 前の話</span>
+<span class=series-nav-card-title>途中で止まった初期設定をAIにもう一度頼んだら、済んだ3人の設定が二重になった</span>
+</a><a href=/2026/12/20/060705/ class=series-nav-toc-btn><span>連載目次</span></a><div class="series-nav-card next disabled" aria-disabled=true><span class=series-nav-direction>次の話 →</span>
+<span class=series-nav-card-title>（最新話です）</span></div></div></nav></footer></article><aside class=related-content--wrapper><h2 class=section-title>関連するコンテンツ</h2><div class=related-content><div class="flex article-list--tile"><article class=has-image><a href=/2026/12/30/070705/><div class=article-image><img src=/public_images/2026/code-pedalsmith-convergent-batch-rerun/header.webp loading=lazy data-key data-hash=/public_images/2026/code-pedalsmith-convergent-batch-rerun/header.webp></div><div class=article-details><h2 class=article-title>途中で止まった初期設定をAIにもう一度頼んだら、済んだ3人の設定が二重になった</h2></div></a></article><article class=has-image><a href=/2026/12/29/070705/><div class=article-image><img src=/public_images/2026/code-pedalsmith-secret-via-env-stdin/header.webp loading=lazy data-key data-hash=/public_images/2026/code-pedalsmith-secret-via-env-stdin/header.webp></div><div class=article-details><h2 class=article-title>AIに請求書を取り込ませたら、APIの鍵がプロセスの一覧に平文で出ていた</h2></div></a></article><article class=has-image><a href=/2026/12/28/070705/><div class=article-image><img src=/public_images/2026/code-pedalsmith-dry-run-rename-plan/header.webp loading=lazy data-key data-hash=/public_images/2026/code-pedalsmith-dry-run-rename-plan/header.webp></div><div class=article-details><h2 class=article-title>AIに写真96枚の名前を付け替えさせたら、道具は1248枚を書き換えていた</h2></div></a></article><article class=has-image><a href=/2026/12/27/070705/><div class=article-image><img src=/public_images/2026/code-pedalsmith-did-you-mean-flag/header.webp loading=lazy data-key data-hash=/public_images/2026/code-pedalsmith-did-you-mean-flag/header.webp></div><div class=article-details><h2 class=article-title>AIに撮影スタジオの予約を入れさせたら、頼まれた機材が台帳から抜けていた</h2></div></a></article><article class=has-image><a href=/2026/12/26/070705/><div class=article-image><img src=/public_images/2026/code-pedalsmith-example-first-help/header.webp loading=lazy data-key data-hash=/public_images/2026/code-pedalsmith-example-first-help/header.webp></div><div class=article-details><h2 class=article-title>AIに用語集へ訳語を登録させたら、英語と日本語が逆に入っていた</h2></div></a></article></div></div></aside><div class=disqus-container><div id=disqus_thread></div><script>window.disqus_config=function(){},function(){if(["localhost","127.0.0.1"].indexOf(window.location.hostname)!=-1){document.getElementById("disqus_thread").innerHTML="Disqus comments not available by default when the website is previewed locally.";return}var t=document,e=t.createElement("script");e.async=!0,e.src="//nqounet.disqus.com/embed.js",e.setAttribute("data-timestamp",+new Date),(t.head||t.body).appendChild(e)}()</script><noscript>Please enable JavaScript to view the <a href=https://disqus.com/?ref_noscript>comments powered by Disqus.</a></noscript><a href=https://disqus.com class=dsq-brlink>comments powered by <span class=logo-disqus>Disqus</span></a></div><style>.disqus-container{background-color:var(--card-background);border-radius:var(--card-border-radius);box-shadow:var(--shadow-l1);padding:var(--card-padding)}</style><script>window.addEventListener("onColorSchemeChange",e=>{typeof DISQUS=="object"&&DISQUS.reset({reload:!0})})</script><footer class=site-footer><section class=copyright>&copy;
+2000 -
+2027 設計パターンを疑え</section><section class=powerby>システム開発・AIワークフローのご相談は <a href=https://www.meetsource.work/#contact target=_blank rel=noopener>Meetsource</a> へ<br><a href=https://gohugo.io/ target=_blank rel=noopener>Hugo</a> で構築されています。<br>テーマ <b><a href=https://github.com/CaiJimmy/hugo-theme-stack target=_blank rel=noopener data-version=3.29.0>Stack</a></b> は <a href=https://jimmycai.com target=_blank rel=noopener>Jimmy</a> によって設計されています。</section></footer><div class=pswp tabindex=-1 role=dialog aria-hidden=true><div class=pswp__bg></div><div class=pswp__scroll-wrap><div class=pswp__container><div class=pswp__item></div><div class=pswp__item></div><div class=pswp__item></div></div><div class="pswp__ui pswp__ui--hidden"><div class=pswp__top-bar><div class=pswp__counter></div><button class="pswp__button pswp__button--close" title="Close (Esc)"></button>
+<button class="pswp__button pswp__button--share" title=Share></button>
+<button class="pswp__button pswp__button--fs" title="Toggle fullscreen"></button>
+<button class="pswp__button pswp__button--zoom" title="Zoom in/out"></button><div class=pswp__preloader><div class=pswp__preloader__icn><div class=pswp__preloader__cut><div class=pswp__preloader__donut></div></div></div></div></div><div class="pswp__share-modal pswp__share-modal--hidden pswp__single-tap"><div class=pswp__share-tooltip></div></div><button class="pswp__button pswp__button--arrow--left" title="Previous (arrow left)">
+</button>
+<button class="pswp__button pswp__button--arrow--right" title="Next (arrow right)"></button><div class=pswp__caption><div class=pswp__caption__center></div></div></div></div></div><script src=https://cdn.jsdelivr.net/npm/photoswipe@4.1.3/dist/photoswipe.min.js integrity="sha256-ePwmChbbvXbsO02lbM3HoHbSHTHFAeChekF1xKJdleo=" crossorigin=anonymous defer></script><script src=https://cdn.jsdelivr.net/npm/photoswipe@4.1.3/dist/photoswipe-ui-default.min.js integrity="sha256-UKkzOn/w1mBxRmLLGrSeyB4e1xbrp4xylgAWb3M42pU=" crossorigin=anonymous defer></script><link rel=stylesheet href=https://cdn.jsdelivr.net/npm/photoswipe@4.1.3/dist/default-skin/default-skin.min.css crossorigin=anonymous><link rel=stylesheet href=https://cdn.jsdelivr.net/npm/photoswipe@4.1.3/dist/photoswipe.min.css crossorigin=anonymous></main></div><script src=https://cdn.jsdelivr.net/npm/node-vibrant@3.1.6/dist/vibrant.min.js integrity="sha256-awcR2jno4kI5X0zL8ex0vi2z+KMkF24hUW8WePSA9HM=" crossorigin=anonymous></script><script type=text/javascript src=/ts/main.1e9a3bafd846ced4c345d084b355fb8c7bae75701c338f8a1f8a82c780137826.js defer></script><script>(function(){const e=document.createElement("link");e.href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700&display=swap",e.type="text/css",e.rel="stylesheet",document.head.appendChild(e)})()</script></body></html>

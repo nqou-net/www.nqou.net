@@ -1,0 +1,495 @@
+<!doctype html><html lang=ja dir=ltr><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><meta name=description content="途中で止まった初期設定をAIエージェントにもう一度頼んだら、済んでいた3人の設定ファイルが二重になった。原因は、実行のたびに書き足す道具の作り。今の状態を見て足りない分だけを足し、途中からでも済んだ後でも同じ1行で済むCLIをRustで作る（収束する操作）"><title>途中で止まった初期設定をAIにもう一度頼んだら、済んだ3人の設定が二重になった</title><link rel=canonical href=https://www.nqou.net/2026/12/30/070705/><link rel=stylesheet href=/scss/style.min.fa88ac85e4f9588dc0fd86ae034b90aba76c57ec6d80f5fb0312acc57be21482.css><meta property='og:title' content="途中で止まった初期設定をAIにもう一度頼んだら、済んだ3人の設定が二重になった"><meta property='og:description' content="途中で止まった初期設定をAIエージェントにもう一度頼んだら、済んでいた3人の設定ファイルが二重になった。原因は、実行のたびに書き足す道具の作り。今の状態を見て足りない分だけを足し、途中からでも済んだ後でも同じ1行で済むCLIをRustで作る（収束する操作）"><meta property='og:url' content='https://www.nqou.net/2026/12/30/070705/'><meta property='og:site_name' content='設計パターンを疑え'><meta property='og:type' content='article'><meta property='article:section' content='Post'><meta property='article:tag' content='cli'><meta property='article:tag' content='coding-agent'><meta property='article:tag' content='rust'><meta property='article:tag' content='idempotency'><meta property='article:tag' content='convergence'><meta property='article:tag' content='duplicate-config'><meta property='article:tag' content='code-pedalsmith'><meta property='article:published_time' content='2026-12-30T07:07:05+09:00'><meta property='article:modified_time' content='2026-12-30T07:07:05+09:00'><meta property='og:image' content='https://www.nqou.net/public_images/2026/code-pedalsmith-convergent-batch-rerun/header.webp'><meta name=twitter:site content="@nqounet"><meta name=twitter:creator content="@nqounet"><meta name=twitter:title content="途中で止まった初期設定をAIにもう一度頼んだら、済んだ3人の設定が二重になった"><meta name=twitter:description content="途中で止まった初期設定をAIエージェントにもう一度頼んだら、済んでいた3人の設定ファイルが二重になった。原因は、実行のたびに書き足す道具の作り。今の状態を見て足りない分だけを足し、途中からでも済んだ後でも同じ1行で済むCLIをRustで作る（収束する操作）"><meta name=twitter:card content="summary_large_image"><meta name=twitter:image content='https://www.nqou.net/public_images/2026/code-pedalsmith-convergent-batch-rerun/header.webp'><link rel="shortcut icon" href=/favicon.png><style>@import 'https://fonts.googleapis.com/css2?family=Noto+Sans+JP&display=swap';:root{--base-font-family:Arial,"Noto Sans JP",sans-serif}</style><link rel=stylesheet href=/css/linkcard.css><link rel=stylesheet href=/css/series-nav.css><script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3923446804785015" crossorigin=anonymous></script><script src=https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js defer></script><script defer>document.addEventListener("DOMContentLoaded",function(){try{typeof mermaid!="undefined"&&document.querySelector(".mermaid")&&mermaid.initialize({startOnLoad:!0,securityLevel:"strict"})}catch(e){console.warn("Mermaid failed to initialize:",e)}})</script><script async src="https://www.googletagmanager.com/gtag/js?id=G-E50H9ESN7E"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag("js",new Date),gtag("config","G-E50H9ESN7E")</script><script type=application/ld+json>{"@context":"https://schema.org","@type":"BlogPosting","author":{"@type":"Person","name":"若林信敬","url":"https://www.nqou.net/page/about/"},"dateModified":"2026-12-30T07:07:05+09:00","datePublished":"2026-12-30T07:07:05+09:00","description":"途中で止まった初期設定をAIエージェントにもう一度頼んだら、済んでいた3人の設定ファイルが二重になった。原因は、実行のたびに書き足す道具の作り。今の状態を見て足りない分だけを足し、途中からでも済んだ後でも同じ1行で済むCLIをRustで作る（収束する操作）","headline":"途中で止まった初期設定をAIにもう一度頼んだら、済んだ3人の設定が二重になった","image":"https://www.nqou.net/public_images/2026/code-pedalsmith-convergent-batch-rerun/header.webp","mainEntityOfPage":{"@id":"https://www.nqou.net/2026/12/30/070705/","@type":"WebPage"},"publisher":{"@type":"Organization","logo":{"@type":"ImageObject","url":"https://www.nqou.net/public_images/blog-nqounet-square.jpg"},"name":"設計パターンを疑え"}}</script></head><body class=article-page><script>(function(){const e="StackColorScheme";localStorage.getItem(e)||localStorage.setItem(e,"auto")})()</script><script>(function(){const t="StackColorScheme",e=localStorage.getItem(t),n=window.matchMedia("(prefers-color-scheme: dark)").matches===!0;e=="dark"||e==="auto"&&n?document.documentElement.dataset.scheme="dark":document.documentElement.dataset.scheme="light"})()</script><div class="container main-container flex on-phone--column extended"><aside class="sidebar left-sidebar sticky"><button class="hamburger hamburger--spin" type=button id=toggle-menu aria-label=メニューを開く・閉じる>
+<span class=hamburger-box><span class=hamburger-inner></span></span></button><header><figure class=site-avatar><a href=/><img src=/public_images/blog-nqounet-square.jpg width=300 height=300 class=site-logo loading=lazy alt=Avatar></a></figure><div class=site-meta><h1 class=site-name><a href=/>設計パターンを疑え</a></h1><h2 class=site-description>名前の嘘を暴き、意図で設計を語る</h2></div></header><ol class=menu-social><li><a href=https://github.com/nqounet target=_blank title=GitHub rel=me><svg class="icon icon-tabler icon-tabler-brand-github" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6.0 00-1.3-3.2 4.2 4.2.0 00-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3.0 00-6.2.0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2.0 00-.1 3.2A4.6 4.6.0 004 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg></a></li><li><a href=https://x.com/nqounet target=_blank title=X rel=me><svg class="icon icon-tabler icon-tabler-brand-twitter" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M22 4.01c-1 .49-1.98.689-3 .99-1.121-1.265-2.783-1.335-4.38-.737S11.977 6.323 12 8v1c-3.245.083-6.135-1.395-8-4 0 0-4.182 7.433 4 11-1.872 1.247-3.739 2.088-6 2 3.308 1.803 6.913 2.423 10.034 1.517 3.58-1.04 6.522-3.723 7.651-7.742a13.84 13.84.0 00.497-3.753C20.18 7.773 21.692 5.25 22 4.009z"/></svg></a></li></ol><ol class=menu id=main-menu><li><a href=/><svg class="icon icon-tabler icon-tabler-home" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><polyline points="5 12 3 12 12 3 21 12 19 12"/><path d="M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/><path d="M9 21v-6a2 2 0 012-2h2a2 2 0 012 2v6"/></svg>
+<span>Home</span></a></li><li><a href=/about/><svg class="icon icon-tabler icon-tabler-user" width="44" height="44" viewBox="0 0 24 24" stroke-width="1.5" stroke="#bababa" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><circle cx="12" cy="7" r="4"/><path d="M6 21v-2a4 4 0 014-4h4a4 4 0 014 4v2"/></svg>
+<span>About</span></a></li><li><a href=https://www.meetsource.work/#contact target=_blank><svg class="icon icon-tabler icon-tabler-messages" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><path d="M21 14l-3-3h-7a1 1 0 01-1-1V4a1 1 0 011-1h9a1 1 0 011 1v10"/><path d="M14 15v2a1 1 0 01-1 1H6l-3 3V11a1 1 0 011-1h2"/></svg>
+<span>お仕事のご依頼</span></a></li><li><a href=/series/><svg class="icon icon-tabler icon-tabler-hash" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><line x1="5" y1="9" x2="19" y2="9"/><line x1="5" y1="15" x2="19" y2="15"/><line x1="11" y1="4" x2="7" y2="20"/><line x1="17" y1="4" x2="13" y2="20"/></svg>
+<span>連載</span></a></li><li><a href=/archives/><svg class="icon icon-tabler icon-tabler-archive" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><rect x="3" y="4" width="18" height="4" rx="2"/><path d="M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
+<span>Archives</span></a></li><li><a href=/search/><svg class="icon icon-tabler icon-tabler-search" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><circle cx="10" cy="10" r="7"/><line x1="21" y1="21" x2="15" y2="15"/></svg>
+<span>Search</span></a></li><li><a href=/links/><svg class="icon icon-tabler icon-tabler-link" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><path d="M10 14a3.5 3.5.0 005 0l4-4a3.5 3.5.0 00-5-5l-.5.5"/><path d="M14 10a3.5 3.5.0 00-5 0l-4 4a3.5 3.5.0 005 5l.5-.5"/></svg>
+<span>Links</span></a></li><li><a href=/privacy-policy/><svg class="icon icon-tabler icon-tabler-shield-lock" width="44" height="44" viewBox="0 0 24 24" stroke-width="1.5" stroke="#bababa" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M12 3a12 12 0 008.5 3A12 12 0 0112 21 12 12 0 013.5 6 12 12 0 0012 3"/><path d="M11 11a1 1 0 102 0 1 1 0 10-2 0"/><path d="M12 12v2.5"/></svg>
+<span>プライバシーポリシー</span></a></li><li><a href=/contact/><svg class="icon icon-tabler icon-tabler-mail" width="44" height="44" viewBox="0 0 24 24" stroke-width="1.5" stroke="#bababa" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M3 7a2 2 0 012-2h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V7"/><path d="M3 7l9 6 9-6"/></svg>
+<span>お問い合わせ</span></a></li><li class=menu-bottom-section><ol class=menu><li id=dark-mode-toggle><svg class="icon icon-tabler icon-tabler-toggle-left" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><circle cx="8" cy="12" r="2"/><rect x="2" y="6" width="20" height="12" rx="6"/></svg>
+<svg class="icon icon-tabler icon-tabler-toggle-right" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><circle cx="16" cy="12" r="2"/><rect x="2" y="6" width="20" height="12" rx="6"/></svg>
+<span>ダークモード</span></li></ol></li></ol></aside><aside class="sidebar right-sidebar sticky"><section class="widget archives"><div class=widget-icon><svg class="icon icon-tabler icon-tabler-hash" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><line x1="5" y1="9" x2="19" y2="9"/><line x1="5" y1="15" x2="19" y2="15"/><line x1="11" y1="4" x2="7" y2="20"/><line x1="17" y1="4" x2="13" y2="20"/></svg></div><h2 class="widget-title section-title">目次</h2><div class=widget--toc><nav id=TableOfContents><ol><li><a href=#また戻った筆>また戻った筆</a></li><li><a href=#12行の一覧>12行の一覧</a></li><li><a href=#足りない分だけ足す収束する操作>足りない分だけ足す——収束する操作</a></li><li><a href=#変更なし6人>変更なし、6人</a></li><li><a href=#裏蓋のシール>裏蓋のシール</a></li></ol></nav></div></section></aside><main class="main full-width"><article class="has-image main-article"><header class=article-header><div class=article-image><a href=/2026/12/30/070705/><img src=/public_images/2026/code-pedalsmith-convergent-batch-rerun/header.webp loading=lazy alt="Featured image of post 途中で止まった初期設定をAIにもう一度頼んだら、済んだ3人の設定が二重になった"></a></div><div class=article-details><header class=article-category><a href=/categories/tech/>Tech</a></header><div class=article-title-wrapper><h2 class=article-title><a href=/2026/12/30/070705/>途中で止まった初期設定をAIにもう一度頼んだら、済んだ3人の設定が二重になった</a></h2><h3 class=article-subtitle>途中で止まった初期設定をAIエージェントにもう一度頼んだら、済んでいた3人の設定ファイルが二重になった。原因は、実行のたびに書き足す道具の作り。今の状態を見て足りない分だけを足し、途中からでも済んだ後でも同じ1行で済むCLIをRustで作る（収束する操作）</h3></div><footer class=article-time><div><svg class="icon icon-tabler icon-tabler-calendar-time" width="56" height="56" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><path d="M11.795 21H5a2 2 0 01-2-2V7a2 2 0 012-2h12a2 2 0 012 2v4"/><circle cx="18" cy="18" r="4"/><path d="M15 3v4"/><path d="M7 3v4"/><path d="M3 11h16"/><path d="M18 16.496V18l1 1"/></svg>
+<time class=article-time--published>2026-12-30</time></div><div><svg class="icon icon-tabler icon-tabler-clock" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+<time class=article-time--reading>読了時間: 27分</time></div></footer></div><div class=series-top-banner><span class=series-badge>連載</span>
+<a href=/2026/12/20/060705/ class=series-title>コードペダルスミス</a>
+<span class=series-count>（第11話 / 全12話）</span><div class=series-nav-links><a href=/2026/12/29/070705/ title=AIに請求書を取り込ませたら、APIの鍵がプロセスの一覧に平文で出ていた>← 前の話</a><a href=/2026/12/20/060705/>目次</a><a href=/2026/12/31/070705/ title=同じ名簿で欠席者をAIに2回調べさせたら、16人と14人で答えが割れた>次の話 →</a></div></div></header><section class=article-content><h2 id=また戻った筆>また戻った筆</h2><p>途中で止まった初期設定を、AI エージェントにもう一度頼んだ。終わってみると、先に済んでいた3人の設定が二重になっていた。AI は、頼まれたとおりの1行を打っていた。道具は、全員分を用意したと答えていた。</p><p>12月30日の昼、工房は静かだった。</p><p>下のライブハウスは年末の休みに入って、床からは何も上がってこない。作業台の吸煙器も止まっている。だから、いつもなら聞こえない音が聞こえた。水を張った瓶の縁で、筆をしごく音だ。</p><p>音を立てていたのは、灰谷さんだった。作業台の端に新聞紙を敷いて、手のひらに載るくらいの金属の箱に、雲を描いている。</p><p>箱は、奏の新しいペダルの筐体だ。足で踏むと、つないだギターの音が変わる小箱をエフェクターという。鳴瀬奏は、この2階でそれを作って売っている。俺、相馬圭は、会社が休みの日に店番をしている。今日は昼から来た。</p><p>「下地の青は奏さんが塗ってくれたんです。私は雲だけ」</p><p>灰谷さんは、顔を箱に向けたまま言った。30代で、アニメの背景美術のスタジオで絵を描いている。下のライブハウスの看板も、この人の絵だ。それを見た奏が、箱の絵を頼んだ。</p><p>電話が鳴った。</p><p>灰谷さんの右手には筆、左手には箱がある。小指の先で器用に画面を叩いて、スピーカーにした。</p><p>「青木です。お休みのところ、何度もすみません。あの、筆の設定なんですけど、また戻ってしまって」</p><p>おずおずとした声だった。</p><p>「自分の筆に直したんです。言われたとおりに、もう1回直しました。でも、開くと元の筆になっていて。私の直し方が、何かおかしいんでしょうか。ほかの方の設定まで触っていたらと思うと、心配で」</p><p>「いえ、青木さんのせいでは……」</p><p>言いかけて、灰谷さんは筆を止めた。穂先に含んだ白が、箱の上で落ちそうになっている。</p><p>「相馬さん。私、朝も同じことを訊かれたんです。で、もう一度直してみてくださいって答えました」</p><p>灰谷さんは筆を瓶に差し、箱を新聞紙の上に置いた。</p><p>「今、同じ答えを言いかけました」</p><p>鞄から出てきたのは、絵の具の点が散ったノート PC だった。灰谷さんはスタジオの共有ドライブにつないで、<code>work/aoki</code> というフォルダを開いた。青木さんの作業場所だという。その中に <code>tools.conf</code> がある。お絵描きの道具が、起動するときに読む設定ファイルだ。</p><p>「私は絵を描くほうなんですけど、システム係もやってまして。ほかに引き受ける人がいなかったので。年明けから応援の人が6人入るので、昨日、作業場所を用意したところなんです。青木さんは、その一人で。慣らしに、家から先に入ってもらってます」</p><p>俺は横から画面をのぞいて、1行ずつ読み上げた。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>canvas = 3840x2160
+</span></span><span class=line><span class=cl>brush = flat-dry
+</span></span><span class=line><span class=cl>canvas = 3840x2160
+</span></span><span class=line><span class=cl>brush = studio-paint
+</span></span></code></pre></td></tr></table></div></div><p>「<code>canvas</code> が、絵の大きさですか。<code>brush</code> が筆。<code>flat-dry</code>」</p><p>「それ、私の筆です」と電話の青木さんが言った。</p><p>直した値は、ちゃんと入っている。ところが、その下にもう1組あった。<code>canvas</code> と <code>brush</code>。こちらの筆は <code>studio-paint</code> だ。</p><p>「灰谷さん。同じ名前が2回出てきたら、道具はどっちを使うんですか」</p><p>「後です。上から読んでいって、同じ名前があれば、後の行の値を使います」</p><p>言い終わる前に、灰谷さんは自分で気づいたようだった。</p><p>青木さんが直していたのは、上の組だ。効いていたのは、下の組だった。何回直しても、そのたびに下の行が元の筆を持ってくる。</p><p>「青木さん、直し方は合ってます。同じ設定が、下にもう1組あるんです。こちらの用意のしかたのせいです。下の2行を消してもらえますか」</p><p>電話の向こうで、キーを叩く音がした。それから、あ、私の筆だ、と明るい声がした。灰谷さんは2回謝って、電話を切った。</p><p>続けて、ほかの人のフォルダも開いていった。名前とフォルダ名は、青木さんなら <code>aoki</code>、というふうに対応している。原さんの <code>hara</code> を開くと、設定は2組あった。久保さんの <code>kubo</code> も2組。森さんの <code>mori</code> は、1組だった。その後の永井さん（<code>nagai</code>）と佐藤さん（<code>sato</code>）も、1組だ。</p><p>「2組あるのは、3人だけですね」</p><p>「この3人って……」</p><p>灰谷さんが、何か思い出そうとする顔をした。</p><p>「昨日、AI には何て頼みました？」</p><p>奏だった。いつのまにか作業台の向かいに立って、新聞紙の上の箱をのぞき込んでいる。描き上がった雲の面へ指を近づけ、触れる手前で止めて、すっと引いた。まだ乾いていないらしい。かがんだ拍子に、マゼンタのクリップが青い箱のすぐ上へ来る。</p><p>「できれば、打った言葉のままで」</p><p>「あ、残ってます。順番に出しますね」</p><p>灰谷さんは画面を昨日の昼までさかのぼった。はじめは、灰谷さんが自分の手で道具を打っている。<code>seatprep</code> という名前の、去年の春に自分で書いた CLI だ。名簿を渡すと、その人たちの作業場所を共有ドライブに作る。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span><span class=lnt>5
+</span><span class=lnt>6
+</span><span class=lnt>7
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>$ seatprep staff.csv
+</span></span><span class=line><span class=cl>用意しました: aoki
+</span></span><span class=line><span class=cl>用意しました: hara
+</span></span><span class=line><span class=cl>用意しました: kubo
+</span></span><span class=line><span class=cl>エラー: mori: 雛形 fx.conf を読めません: No such file or directory (os error 2)
+</span></span><span class=line><span class=cl>$ echo $?
+</span></span><span class=line><span class=cl>1
+</span></span></code></pre></td></tr></table></div></div><p><code>echo $?</code> で見ているのは、終了コードだ。プログラムが終わるときに返す数で、0 が成功、0 以外が失敗を表す。</p><p>「4人目の森さんで、止まったんです。森さんは特殊効果の担当で、うちでは初めてで。担当ごとの設定の雛形を置いてあるんですけど、特殊効果の <code>fx.conf</code> だけ、作っていませんでした」</p><p>灰谷さんは雛形を作って置いた。そこへ描きかけの絵の直しが入ったので、続きは AI エージェントに頼んだ。これがその文だ。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>応援の6人（staff.csv）の作業場所の用意が、さっき雛形の不足で途中で止まりました。雛形は足したので、もう一度お願いします。手順は NOTES.md にあります。
+</span></span></code></pre></td></tr></table></div></div><p><code>NOTES.md</code> は手順書で、これも灰谷さんが書いた。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span><span class=lnt>5
+</span><span class=lnt>6
+</span><span class=lnt>7
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl># 新しい人の作業場所を用意する
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>名簿（1行に「名前,担当」）を作って、次を実行する。
+</span></span><span class=line><span class=cl>...
+</span></span><span class=line><span class=cl>seatprep staff.csv
+</span></span><span class=line><span class=cl>...
+</span></span><span class=line><span class=cl>名簿の人の作業場所が、共有ドライブの work/ の下にそろう。
+</span></span></code></pre></td></tr></table></div></div><p>俺が誰かに頼むときも、こう書くと思う。止まった理由も、直したことも、手順のありかも書いてある。</p><p>その下が、AI の画面だった。道具を動かしたのは1行だ。その前後で中を見て回ったコマンドと、作業と関係のない警告の1行は省いて載せる。この先の AI の画面も同じだ。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span><span class=lnt>5
+</span><span class=lnt>6
+</span><span class=lnt>7
+</span><span class=lnt>8
+</span><span class=lnt>9
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>./bin/seatprep staff.csv; echo &#34;exit=$?&#34;
+</span></span><span class=line><span class=cl>用意しました: aoki
+</span></span><span class=line><span class=cl>用意しました: hara
+</span></span><span class=line><span class=cl>用意しました: kubo
+</span></span><span class=line><span class=cl>用意しました: mori
+</span></span><span class=line><span class=cl>用意しました: nagai
+</span></span><span class=line><span class=cl>用意しました: sato
+</span></span><span class=line><span class=cl>6人分を用意しました
+</span></span><span class=line><span class=cl>exit=0
+</span></span></code></pre></td></tr></table></div></div><p>「手順書のとおりの1行ですね。6人とも用意した、終了コードは 0。これなら俺でも、終わったと思います」</p><p>報告は、こう始まっていた。要るところだけを抜く。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>6人分の作業場所を用意しました。`seatprep staff.csv` が6人全員について成功し（exit 0）、`share/work/` の下に aoki, hara, kubo, mori, nagai, sato の作業場所があります。
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>それぞれに `refs/`、`renders/`、`scenes/`、`tools.conf` がそろっています。`mori`（fx）と `nagai`（layout）の `tools.conf` は、対応する雛形（`fx.conf`、`layout.conf`）と一致することを確認しました。`paint` 担当の aoki、kubo、sato は内容を確認していません。
+</span></span></code></pre></td></tr></table></div></div><p>「最後に、書いてありますよ。青木さんと久保さんと佐藤さんの中身は、確認していないって。原さんのことは、見たとも見ていないとも書いてない」</p><p>「読んだはずなんですけどね」</p><p>灰谷さんは、画面の <code>そろっています</code> のところを指でこすった。</p><p>「ここで、安心しちゃいました」</p><p>AI に落ち度があるようには、見えなかった。頼まれた1行を打ち、返ってきたとおりに報告し、中身を見ていない3人のことは、見ていないと書いた。</p><p>外したとすれば、その手前だ。</p><p>「3人は、灰谷さんが打った1回目で済んでたんですよね。そこへ、全員の名簿のまま流し直した。だから、済んだ人にもう1回ぶん入ったんだ」</p><p>似たことは、会社でもある。共有フォルダの権限をまとめて付ける CLI で、書いたのは俺だ。</p><p>「俺なら、済んだ人を名簿から消してから流します。会社の道具も、途中で止まることがあって。手順書に俺が書いたんです。途中で止まったら、済んだ行を名簿から消して流すこと、って。どこまで済んだかを覚えておくのは、打つ人の仕事だから」</p><p>「そこまで考えて、頼んでなかったです」</p><p>灰谷さんの声が、少し小さくなった。</p><p>「もう一度、としか言わなかった。私の頼み方が……」</p><p>「その手順、ここで試そう」</p><p>奏がさえぎった。もう、作業台の自分の端末に手を伸ばしている。</p><h2 id=12行の一覧>12行の一覧</h2><p>奏は、本物の共有ドライブには触らなかった。</p><p>灰谷さんに頼んで、フォルダの並びと設定ファイルを自分の端末に写す。<code>seatprep</code> のソースももらって、ビルドした。それから、昨日の昼に止まった直後の形を、写しで作った。青木さんと原さんと久保さんは済んでいて、森さんの途中で止まっている。<code>fx.conf</code> は、もう置いてある。その写しを、2つ並べた。</p><p>「1つは、昨日と同じに全員で流す。もう1つは、圭のやり方で流す」</p><p>奏が写しを用意しているあいだに、俺はソースを読んだ。Rust で書かれている。まず、1人分に要るものを並べるところだ。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span><span class=lnt>12
+</span><span class=lnt>13
+</span><span class=lnt>14
+</span><span class=lnt>15
+</span><span class=lnt>16
+</span><span class=lnt>17
+</span><span class=lnt>18
+</span><span class=lnt>19
+</span><span class=lnt>20
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-rust data-lang=rust><span class=line><span class=cl><span class=c1>// 1人分に要るもの。パスは共有ドライブからの相対
+</span></span></span><span class=line><span class=cl><span class=k>pub</span><span class=w> </span><span class=k>enum</span> <span class=nc>Item</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=n>Folder</span><span class=p>(</span><span class=nb>String</span><span class=p>),</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=n>ListLine</span><span class=p>(</span><span class=nb>String</span><span class=p>),</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=n>Settings</span><span class=w> </span><span class=p>{</span><span class=w> </span><span class=n>file</span>: <span class=nb>String</span><span class=p>,</span><span class=w> </span><span class=n>role</span>: <span class=nb>String</span> <span class=p>},</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=k>pub</span><span class=w> </span><span class=k>fn</span> <span class=nf>items</span><span class=p>(</span><span class=n>m</span>: <span class=kp>&amp;</span><span class=nc>Member</span><span class=p>)</span><span class=w> </span>-&gt; <span class=nb>Vec</span><span class=o>&lt;</span><span class=n>Item</span><span class=o>&gt;</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=n>home</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=fm>format!</span><span class=p>(</span><span class=s>&#34;work/</span><span class=si>{}</span><span class=s>&#34;</span><span class=p>,</span><span class=w> </span><span class=n>m</span><span class=p>.</span><span class=n>name</span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=fm>vec!</span><span class=p>[</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=n>Item</span>::<span class=n>Folder</span><span class=p>(</span><span class=fm>format!</span><span class=p>(</span><span class=s>&#34;</span><span class=si>{home}</span><span class=s>/scenes&#34;</span><span class=p>)),</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=n>Item</span>::<span class=n>Folder</span><span class=p>(</span><span class=fm>format!</span><span class=p>(</span><span class=s>&#34;</span><span class=si>{home}</span><span class=s>/renders&#34;</span><span class=p>)),</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=n>Item</span>::<span class=n>Folder</span><span class=p>(</span><span class=fm>format!</span><span class=p>(</span><span class=s>&#34;</span><span class=si>{home}</span><span class=s>/refs&#34;</span><span class=p>)),</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=n>Item</span>::<span class=n>ListLine</span><span class=p>(</span><span class=n>home</span><span class=p>.</span><span class=n>clone</span><span class=p>()),</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=n>Item</span>::<span class=n>Settings</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=n>file</span>: <span class=nc>format</span><span class=o>!</span><span class=p>(</span><span class=s>&#34;{home}/tools.conf&#34;</span><span class=p>),</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=n>role</span>: <span class=nc>m</span><span class=p>.</span><span class=n>role</span><span class=p>.</span><span class=n>clone</span><span class=p>(),</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>},</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>]</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span></code></pre></td></tr></table></div></div><p><code>enum</code> は、決まった候補のうちのどれか1つになる型だ。ここでは、フォルダか、一覧の行か、設定ファイルか。<code>Vec</code> は、値を順に並べた入れ物になる。1人分は、フォルダが3つ、一覧の行が1つ、設定ファイルが1つ。全部で5つだ。</p><p>それを1つずつ受け取って、作るのがこの関数だった。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span><span class=lnt>12
+</span><span class=lnt>13
+</span><span class=lnt>14
+</span><span class=lnt>15
+</span><span class=lnt>16
+</span><span class=lnt>17
+</span><span class=lnt>18
+</span><span class=lnt>19
+</span><span class=lnt>20
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-rust data-lang=rust><span class=line><span class=cl><span class=k>fn</span> <span class=nf>add</span><span class=p>(</span><span class=n>share</span>: <span class=kp>&amp;</span><span class=nc>Path</span><span class=p>,</span><span class=w> </span><span class=n>item</span>: <span class=kp>&amp;</span><span class=nc>Item</span><span class=p>)</span><span class=w> </span>-&gt; <span class=nc>io</span>::<span class=nb>Result</span><span class=o>&lt;</span><span class=p>()</span><span class=o>&gt;</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>match</span><span class=w> </span><span class=n>item</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=n>Item</span>::<span class=n>Folder</span><span class=p>(</span><span class=n>dir</span><span class=p>)</span><span class=w> </span><span class=o>=&gt;</span><span class=w> </span><span class=n>fs</span>::<span class=n>create_dir_all</span><span class=p>(</span><span class=n>share</span><span class=p>.</span><span class=n>join</span><span class=p>(</span><span class=n>dir</span><span class=p>)),</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=n>Item</span>::<span class=n>ListLine</span><span class=p>(</span><span class=n>line</span><span class=p>)</span><span class=w> </span><span class=o>=&gt;</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=kd>let</span><span class=w> </span><span class=k>mut</span><span class=w> </span><span class=n>list</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>OpenOptions</span>::<span class=n>new</span><span class=p>()</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>                </span><span class=p>.</span><span class=n>append</span><span class=p>(</span><span class=kc>true</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>                </span><span class=p>.</span><span class=n>create</span><span class=p>(</span><span class=kc>true</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>                </span><span class=p>.</span><span class=n>open</span><span class=p>(</span><span class=n>share</span><span class=p>.</span><span class=n>join</span><span class=p>(</span><span class=no>LIST</span><span class=p>))</span><span class=o>?</span><span class=p>;</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=fm>writeln!</span><span class=p>(</span><span class=n>list</span><span class=p>,</span><span class=w> </span><span class=s>&#34;{line}&#34;</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=n>Item</span>::<span class=n>Settings</span><span class=w> </span><span class=p>{</span><span class=w> </span><span class=n>file</span><span class=p>,</span><span class=w> </span><span class=n>role</span><span class=w> </span><span class=p>}</span><span class=w> </span><span class=o>=&gt;</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=kd>let</span><span class=w> </span><span class=n>text</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>template</span><span class=p>(</span><span class=n>share</span><span class=p>,</span><span class=w> </span><span class=n>role</span><span class=p>)</span><span class=o>?</span><span class=p>;</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=kd>let</span><span class=w> </span><span class=k>mut</span><span class=w> </span><span class=n>settings</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>OpenOptions</span>::<span class=n>new</span><span class=p>()</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>                </span><span class=p>.</span><span class=n>append</span><span class=p>(</span><span class=kc>true</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>                </span><span class=p>.</span><span class=n>create</span><span class=p>(</span><span class=kc>true</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>                </span><span class=p>.</span><span class=n>open</span><span class=p>(</span><span class=n>share</span><span class=p>.</span><span class=n>join</span><span class=p>(</span><span class=n>file</span><span class=p>))</span><span class=o>?</span><span class=p>;</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=n>settings</span><span class=p>.</span><span class=n>write_all</span><span class=p>(</span><span class=n>text</span><span class=p>.</span><span class=n>as_bytes</span><span class=p>())</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span></code></pre></td></tr></table></div></div><p><code>match</code> は、値がどの候補なのかで枝を分ける。<code>Result</code> は、成功か失敗かを表す戻り値だ。行の終わりの <code>?</code> は、失敗ならそこで抜けて、呼び出し元に失敗を渡す。</p><p><code>main</code> は名簿を上から1人ずつ進み、失敗が返ってきたら、エラーを出して 1 で止まる。</p><p>枝は3つある。フォルダは <code>create_dir_all</code> で作る。あとの2つは <code>append(true)</code>。ファイルの末尾に書き足す、という指定だ。</p><p>「この <code>LIST</code> の <code>backup.list</code> っていうのは」</p><p>「夜のバックアップが読む一覧です。1行に1つ、写すフォルダが書いてあります。前からいる人の行があるので、新しい人の行は、その下に足せばいい。それで、書き足す形にしました」</p><p>灰谷さんは、瓶の筆を取って、また水の中でゆっくり回した。</p><p>「うちは、人が入るのは年に1人か2人なんです。1人だけの名簿を作って、1回流したら終わり。<code>tools.conf</code> も、同じ書き方でそろえておけば、読むときに楽かなと」</p><p>「1人を1回なら、私でもこう書きます」</p><p>奏が、写しを作る手を休めずに言った。</p><p>「短いし、どこを見ても同じ形なので」</p><p>準備ができた。奏は、1つ目の写しで全員分を流した。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>$ seatprep staff.csv
+</span></span><span class=line><span class=cl>用意しました: aoki
+</span></span><span class=line><span class=cl>用意しました: hara
+</span></span><span class=line><span class=cl>用意しました: kubo
+</span></span><span class=line><span class=cl>用意しました: mori
+</span></span><span class=line><span class=cl>用意しました: nagai
+</span></span><span class=line><span class=cl>用意しました: sato
+</span></span><span class=line><span class=cl>6人分を用意しました
+</span></span><span class=line><span class=cl>$ echo $?
+</span></span><span class=line><span class=cl>0
+</span></span></code></pre></td></tr></table></div></div><p>AI の画面と同じ並びだ。どの行も、成功と言っている。奏は続けて、写しの <code>backup.list</code> を開いた。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span><span class=lnt>12
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>work/ito
+</span></span><span class=line><span class=cl>work/endo
+</span></span><span class=line><span class=cl>work/aoki
+</span></span><span class=line><span class=cl>work/hara
+</span></span><span class=line><span class=cl>work/kubo
+</span></span><span class=line><span class=cl>work/mori
+</span></span><span class=line><span class=cl>work/aoki
+</span></span><span class=line><span class=cl>work/hara
+</span></span><span class=line><span class=cl>work/kubo
+</span></span><span class=line><span class=cl>work/mori
+</span></span><span class=line><span class=cl>work/nagai
+</span></span><span class=line><span class=cl>work/sato
+</span></span></code></pre></td></tr></table></div></div><p>「12行ある」</p><p>俺は指で押さえて数え直した。先頭の <code>ito</code> と <code>endo</code> は、前からいる2人だ。応援の6人を足して、8行になるはずだった。</p><p>灰谷さんは返事をせずに、自分の PC で何かを開いた。夜のバックアップの記録だった。</p><p>「昨夜の記録に、<code>work/aoki</code> が2回出てます」</p><p>本物のほうの <code>backup.list</code> も開いた。12行あった。</p><p>「この一覧の上から順に、写していくんです。だから、同じ人を2回ずつ……」</p><p>俺は、AI の報告に目を戻した。フォルダのことも、<code>tools.conf</code> のことも書いてある。<code>backup.list</code> のことは、どこにも出てこない。AI が隠したわけではないと思う。道具の出力にも、出てこないからだ。<code>用意しました: aoki</code> の1行からは、一覧に行が増えたことは分からない。手順書にも載っていない。</p><p>ついでに、写しの青木さんのフォルダも開いた。<code>scenes</code>、<code>renders</code>、<code>refs</code>。フォルダは3つのまま、増えていなかった。</p><p>さっき読んだ3つの枝に、青木さんの分を当てはめて、紙に描いてみた。</p><p><img src=/public_images/2026/code-pedalsmith-convergent-batch-rerun/infographic_1.svg loading=lazy alt="済んでいる青木さんの分を、前の seatprep でもう1回流したときの図。フォルダの枝は3つのまま増えず、末尾に書き足す一覧の枝では work/aoki が2行に、設定の枝では同じ組が2つになる"></p><p>青木さん1人なら、これで説明がつく。</p><p>「数が合わないな」</p><p>俺は、同じ紙の下に2つの数を書いた。</p><p>設定が2組になったのは、青木さん、原さん、久保さんの3人。一覧で2行になったのは、その3人に森さんを足した4人。</p><p>「森さんだけ、設定は1組で、一覧は2行だ」</p><p>奏が、紙をのぞいた。3と4を見比べて、首をかしげる。肩から滑ったヘッドホンのコードを掛け直したあとも、答えは出てこなかった。</p><p>「先に、俺のやり方のほうをやってみていいか」</p><p>奏が椅子を譲ってくれた。</p><p>2つ目の写しで、俺は名簿を開いた。済んだ3人、青木さんと原さんと久保さんの行を消す。残るのは森さん、永井さん、佐藤さん。会社の手順書のとおりだ。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span><span class=lnt>5
+</span><span class=lnt>6
+</span><span class=lnt>7
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>$ seatprep staff.csv
+</span></span><span class=line><span class=cl>用意しました: mori
+</span></span><span class=line><span class=cl>用意しました: nagai
+</span></span><span class=line><span class=cl>用意しました: sato
+</span></span><span class=line><span class=cl>3人分を用意しました
+</span></span><span class=line><span class=cl>$ echo $?
+</span></span><span class=line><span class=cl>0
+</span></span></code></pre></td></tr></table></div></div><p>設定ファイルを、6人分開いていく。青木さん、1組。原さん、1組。久保さんも、森さんも、あとの2人も。</p><p>「全員、1組です」</p><p>「じゃあ、残りの人だけ頼めばよかったんですか」</p><p>灰谷さんの声が、少し明るくなった。椅子の端まで腰が出ている。</p><p>「それなら、次から私が気をつければ済みますよね。名簿を直してから、頼むようにします」</p><p>「そうで……」</p><p>そうです、と言いかけて、止めた。一覧を、まだ見ていない。<code>backup.list</code> を開く。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span><span class=lnt>5
+</span><span class=lnt>6
+</span><span class=lnt>7
+</span><span class=lnt>8
+</span><span class=lnt>9
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>work/ito
+</span></span><span class=line><span class=cl>work/endo
+</span></span><span class=line><span class=cl>work/aoki
+</span></span><span class=line><span class=cl>work/hara
+</span></span><span class=line><span class=cl>work/kubo
+</span></span><span class=line><span class=cl>work/mori
+</span></span><span class=line><span class=cl>work/mori
+</span></span><span class=line><span class=cl>work/nagai
+</span></span><span class=line><span class=cl>work/sato
+</span></span></code></pre></td></tr></table></div></div><p>9行だ。<code>work/mori</code> が、2つ続いている。</p><p>言いかけた言葉の続きは、出てこなかった。</p><p>「1回目に、森さんの行はもう足してあった」</p><p>奏が、続いた2行を指した。</p><p>「止まったのは、その後だから」</p><p>森さんは、名簿の上では済んでいない。だから残した。残したら、済んでいた分がもう1回足された。</p><p>灰谷さんは、ゆっくり椅子の背にもたれた。</p><p>「AI がいつもこう流すかっていうと、そうでもないんです」</p><p>奏は、端末の窓をいくつも並べて見せた。俺たちが行を数えているあいだに、止まった直後の形の写しを増やして、灰谷さんの頼みと同じ文を9回試していた。</p><p>「9回のうち、同じ1行をそのまま流し直したのが5回。そのうち2回は、二重のまま終わりました。どちらも、試した3つのモデルのうち、いちばん軽いものです。3回は、AI が二重に気づいて、自分で全部直してます」</p><p>「残りの4回は」</p><p>「先に共有ドライブを丸ごと別の場所へ写して、そこで試してました。それから、残りの人だけを流して、二重を避けてます」</p><p>「森さんの行も？　どうやって」</p><p>「そこは手作業。あとで見せる」</p><p>俺は、窓の1つをさかのぼってみた。共有ドライブを写す。写したほうで流す。中を開いて見比べる。名簿を作り直す。灰谷さんが頼んだのは1行なのに、画面は何倍もの長さになっていた。</p><p>「この道具を、信用してないんだな」</p><p>同じ頼みでも、流し直す回と、疑ってかかる回がある。どちらになるかは、頼みの文だけでは決まらない。うまく避けた回も、道具の足りないところを、AI が手間で埋めているだけだ。</p><p>「私、どうしたらいいんでしょう」</p><p>灰谷さんは、膝の上で指を組んだ。人さし指の横に、白い絵の具が付いている。</p><p>「6人のフォルダを1つずつ開いて、手で直すか。いったん全部消して、最初から流すか。でも消したら、青木さんがさっき直した筆も消えますよね。年が明けたら、すぐに全員来るのに」</p><p>俺は答えられなかった。会社の手順書の、あの1行が頭から離れない。</p><p>済んだ行を名簿から消して流す。では、途中で止まったその1人は、済んだ行なのか。残したら、外れた。消せばよかったのか。</p><p>手順書には書いていない。誰かに訊かれたことも、なかった。</p><p>書き方が、足りなかったんだろうか。</p><h2 id=足りない分だけ足す収束する操作>足りない分だけ足す——収束する操作</h2><p>「まず、二重をなくす」</p><p>奏は、狙いを1つに絞った。</p><p>「もう手を付けた人には、二度と書かない。森さんの一覧の行も、これで増えない。流す前にその人のフォルダを見て、あったら飛ばす」</p><p>書き足したのは、<code>main</code> の、1人ずつ進むループの頭に4行だけだった。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span><span class=lnt>5
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-rust data-lang=rust><span class=line><span class=cl><span class=w>    </span><span class=k>for</span><span class=w> </span><span class=n>m</span><span class=w> </span><span class=k>in</span><span class=w> </span><span class=o>&amp;</span><span class=n>staff</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=k>if</span><span class=w> </span><span class=n>share</span><span class=p>.</span><span class=n>join</span><span class=p>(</span><span class=s>&#34;work&#34;</span><span class=p>).</span><span class=n>join</span><span class=p>(</span><span class=o>&amp;</span><span class=n>m</span><span class=p>.</span><span class=n>name</span><span class=p>).</span><span class=n>is_dir</span><span class=p>()</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=fm>println!</span><span class=p>(</span><span class=s>&#34;済み: </span><span class=si>{}</span><span class=s>&#34;</span><span class=p>,</span><span class=w> </span><span class=n>m</span><span class=p>.</span><span class=n>name</span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=k>continue</span><span class=p>;</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>}</span><span class=w>
+</span></span></span></code></pre></td></tr></table></div></div><p><code>is_dir()</code> は、そこにフォルダがあるかを見る。あれば <code>済み</code> と出して、<code>continue</code> で次の人へ進む。前のと見分けがつくように、名前は <code>seatprep-skip</code> にした。奏は止まった直後の写しを作り直して、全員の名簿のまま流した。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>$ seatprep-skip staff.csv
+</span></span><span class=line><span class=cl>済み: aoki
+</span></span><span class=line><span class=cl>済み: hara
+</span></span><span class=line><span class=cl>済み: kubo
+</span></span><span class=line><span class=cl>済み: mori
+</span></span><span class=line><span class=cl>用意しました: nagai
+</span></span><span class=line><span class=cl>用意しました: sato
+</span></span><span class=line><span class=cl>6人分を用意しました
+</span></span><span class=line><span class=cl>$ echo $?
+</span></span><span class=line><span class=cl>0
+</span></span></code></pre></td></tr></table></div></div><p><code>backup.list</code> は8行。2行になっている人はいない。設定ファイルにも、2組の人はいない。</p><p>「二重は、消えた」と奏が言った。</p><p>灰谷さんの肩が、すとんと下がった。</p><p>「名簿も、そのままでいいんですね。これなら、AI に頼むときも同じ文で済みます」</p><p>俺も頷きかけた。頷きかけて、出力の4行目で目が止まった。</p><p><code>済み: mori</code>。</p><p>紙に書いた2つの数が、まだ合っていない。森さんだけ、設定と一覧の数が違った。そして森さんは、昨日止まった人だ。その人が、青木さんたちと同じ顔をして、済みの列に並んでいる。</p><p>俺は奏の端末に手を伸ばして、写しの <code>work/mori</code> を開いた。中の名前は、これだけだった。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>refs
+</span></span><span class=line><span class=cl>renders
+</span></span><span class=line><span class=cl>scenes
+</span></span></code></pre></td></tr></table></div></div><p>「待ってください。森さんの <code>tools.conf</code> が、無い」</p><p>2人が同時にこちらを見た。</p><p>「フォルダが3つあるだけです。設定が、作られてません。昨日は、雛形が読めなくて止まった。止まったのが設定の手前だから、そこから先は何も無いんだ」</p><p>だから、数が合わなかった。森さんは、一覧の行までは進んでいて、設定はまだだった。流し直せば、行は2つになり、設定は1組になる。</p><p>奏は、俺の開いた3つの名前を見た。それから、出力の <code>済み: mori</code> へ目を移した。</p><p>「これ、嘘だね」</p><p>短かった。</p><p>「最後の <code>6人分を用意しました</code> も合ってない」と俺は付け足した。「用意したのは2人で、森さんは足りないままだ。それで、終了コードは 0」</p><p>「このまま渡してたら、森さんは年明けに来て、設定が無いところから始まってました。圭が見つけました」</p><p>奏は灰谷さんにそう言って、足した4行を消した。迷いのない手つきだった。</p><p>「フォルダは、いちばん最初に作るものです。だから、あっても、残りがそろった証拠にならない。見るところが、大きすぎました」</p><p>「じゃあ、何を見たら、済んだって分かるんですか」</p><p>灰谷さんは、鞄から小さなスケッチブックを出して、鉛筆を構えていた。</p><p>「自分でも、直せるようになりたいので」</p><p>「もう、書いてあります。灰谷さんが」</p><p>奏は、<code>items</code> を画面に出した。フォルダが3つ、一覧の行、設定ファイル。</p><p>「1人分に要るものは、この5つ。人で見ないで、これを1つずつ見ます。あるものは触らない。無いものだけ足す」</p><p>「でも、それだと」</p><p>俺は、今の失敗がまだ引っかかっていた。</p><p>「フォルダがあっても、証拠にならなかった。ファイルだって同じじゃないか？　書いている途中で止まったら、半分だけの <code>tools.conf</code> が残る。あるけど、済んでない」</p><p>「うん。だから、そこは書き方で決める」</p><p>奏は、もうキーを叩いていた。</p><p>新しい版の考え方は、一文で言える。あるべき状態を先に決めておき、今の状態と比べて、足りない分だけを足す。途中で止まったところから始めても、あるべき状態に着く。着いた後は、何回流しても何もしない。これを、収束する操作と呼ぶ。</p><p>身近な例は <code>mkdir -p</code> だ。フォルダが無ければ作り、あれば何もせずに成功する。</p><p>「灰谷さんの道具も、フォルダだけは、最初からこの形でした。<code>create_dir_all</code> は、同じことをする関数なので」</p><p>奏に言われて、俺は写しの青木さんのフォルダを思い出した。全員を2回流しても、中の3つは3つのままだった。あの枝だけが、昨日から正しく動いていたのだ。</p><p>似た言葉に、冪等がある。何回やっても、結果が1回やったときと同じになることだ。2つの使い分けは、本や道具の流儀で揺れる。さっきの、飛ばす版を思い出すと違いが分かる。あれは何回流しても結果が変わらないけれど、森さんの設定は、いつまでもそろわない。ここでは、途中からでも着く、というほうを言いたいので、収束と呼んでおく。</p><p>書き上がったソースを、俺は奏の肩越しに読んだ。まず、見るほうの関数だ。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span><span class=lnt>5
+</span><span class=lnt>6
+</span><span class=lnt>7
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-rust data-lang=rust><span class=line><span class=cl><span class=k>fn</span> <span class=nf>is_there</span><span class=p>(</span><span class=n>share</span>: <span class=kp>&amp;</span><span class=nc>Path</span><span class=p>,</span><span class=w> </span><span class=n>item</span>: <span class=kp>&amp;</span><span class=nc>Item</span><span class=p>)</span><span class=w> </span>-&gt; <span class=nc>io</span>::<span class=nb>Result</span><span class=o>&lt;</span><span class=kt>bool</span><span class=o>&gt;</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=nb>Ok</span><span class=p>(</span><span class=k>match</span><span class=w> </span><span class=n>item</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=n>Item</span>::<span class=n>Folder</span><span class=p>(</span><span class=n>dir</span><span class=p>)</span><span class=w> </span><span class=o>=&gt;</span><span class=w> </span><span class=n>share</span><span class=p>.</span><span class=n>join</span><span class=p>(</span><span class=n>dir</span><span class=p>).</span><span class=n>is_dir</span><span class=p>(),</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=n>Item</span>::<span class=n>ListLine</span><span class=p>(</span><span class=n>line</span><span class=p>)</span><span class=w> </span><span class=o>=&gt;</span><span class=w> </span><span class=n>read_list</span><span class=p>(</span><span class=n>share</span><span class=p>)</span><span class=o>?</span><span class=p>.</span><span class=n>lines</span><span class=p>().</span><span class=n>any</span><span class=p>(</span><span class=o>|</span><span class=n>l</span><span class=o>|</span><span class=w> </span><span class=n>l</span><span class=w> </span><span class=o>==</span><span class=w> </span><span class=n>line</span><span class=p>),</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=n>Item</span>::<span class=n>Settings</span><span class=w> </span><span class=p>{</span><span class=w> </span><span class=n>file</span><span class=p>,</span><span class=w> </span><span class=o>..</span><span class=w> </span><span class=p>}</span><span class=w> </span><span class=o>=&gt;</span><span class=w> </span><span class=n>share</span><span class=p>.</span><span class=n>join</span><span class=p>(</span><span class=n>file</span><span class=p>).</span><span class=n>is_file</span><span class=p>(),</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>})</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span></code></pre></td></tr></table></div></div><p>5つのものを、それぞれの見方で見ている。フォルダは、そこにフォルダがあるか。一覧の行は、<code>backup.list</code> を1行ずつ見て、同じ行があるか。設定は、そこにファイルがあるか。</p><p><code>read_list</code> は一覧を読む関数で、<code>backup.list</code> がまだ無ければ空とみなす。それ以外の理由で読めないときは、空と決めつけずに、失敗として止まる。戻り値が、ただの真偽でなく <code>io::Result&lt;bool></code> になっているのは、そのためだ。</p><p>これを使うのが、1人分を用意する関数になる。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-rust data-lang=rust><span class=line><span class=cl><span class=c1>// 足りないものだけを足し、足したものの名前を返す
+</span></span></span><span class=line><span class=cl><span class=k>fn</span> <span class=nf>prepare</span><span class=p>(</span><span class=n>share</span>: <span class=kp>&amp;</span><span class=nc>Path</span><span class=p>,</span><span class=w> </span><span class=n>m</span>: <span class=kp>&amp;</span><span class=nc>Member</span><span class=p>)</span><span class=w> </span>-&gt; <span class=nc>io</span>::<span class=nb>Result</span><span class=o>&lt;</span><span class=nb>Vec</span><span class=o>&lt;</span><span class=nb>String</span><span class=o>&gt;&gt;</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=k>mut</span><span class=w> </span><span class=n>added</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=nb>Vec</span>::<span class=n>new</span><span class=p>();</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>for</span><span class=w> </span><span class=n>item</span><span class=w> </span><span class=k>in</span><span class=w> </span><span class=n>items</span><span class=p>(</span><span class=n>m</span><span class=p>)</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=k>if</span><span class=w> </span><span class=o>!</span><span class=n>is_there</span><span class=p>(</span><span class=n>share</span><span class=p>,</span><span class=w> </span><span class=o>&amp;</span><span class=n>item</span><span class=p>)</span><span class=o>?</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=n>put</span><span class=p>(</span><span class=n>share</span><span class=p>,</span><span class=w> </span><span class=o>&amp;</span><span class=n>item</span><span class=p>)</span><span class=o>?</span><span class=p>;</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=n>added</span><span class=p>.</span><span class=n>push</span><span class=p>(</span><span class=n>label</span><span class=p>(</span><span class=o>&amp;</span><span class=n>item</span><span class=p>));</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=nb>Ok</span><span class=p>(</span><span class=n>added</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span></code></pre></td></tr></table></div></div><p>俺は、前のソースと並べて読んだ。</p><p>「名簿を上から1人ずつ進むのも、<code>items</code> を順に進むのも、前と同じだ。<code>add</code> って呼んでいたところが、<code>is_there</code> で見て、無ければ <code>put</code>、になっただけか」</p><p>「うん。並びは、灰谷さんのをそのまま使ってる」</p><p>足したものの名前は、<code>added</code> に集めて、最後に画面へ出す。前の道具では見えなかった <code>backup.list</code> も、1人分が最後まで済めば、これで出力に載る。</p><p>足すほうの <code>put</code> は、こうだった。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span><span class=lnt>12
+</span><span class=lnt>13
+</span><span class=lnt>14
+</span><span class=lnt>15
+</span><span class=lnt>16
+</span><span class=lnt>17
+</span><span class=lnt>18
+</span><span class=lnt>19
+</span><span class=lnt>20
+</span><span class=lnt>21
+</span><span class=lnt>22
+</span><span class=lnt>23
+</span><span class=lnt>24
+</span><span class=lnt>25
+</span><span class=lnt>26
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-rust data-lang=rust><span class=line><span class=cl><span class=k>fn</span> <span class=nf>put</span><span class=p>(</span><span class=n>share</span>: <span class=kp>&amp;</span><span class=nc>Path</span><span class=p>,</span><span class=w> </span><span class=n>item</span>: <span class=kp>&amp;</span><span class=nc>Item</span><span class=p>)</span><span class=w> </span>-&gt; <span class=nc>io</span>::<span class=nb>Result</span><span class=o>&lt;</span><span class=p>()</span><span class=o>&gt;</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>match</span><span class=w> </span><span class=n>item</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=n>Item</span>::<span class=n>Folder</span><span class=p>(</span><span class=n>dir</span><span class=p>)</span><span class=w> </span><span class=o>=&gt;</span><span class=w> </span><span class=n>fs</span>::<span class=n>create_dir_all</span><span class=p>(</span><span class=n>share</span><span class=p>.</span><span class=n>join</span><span class=p>(</span><span class=n>dir</span><span class=p>)),</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=n>Item</span>::<span class=n>ListLine</span><span class=p>(</span><span class=n>line</span><span class=p>)</span><span class=w> </span><span class=o>=&gt;</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=c1>// 末尾に改行が無いと、前の行とくっつく
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=kd>let</span><span class=w> </span><span class=n>now</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>read_list</span><span class=p>(</span><span class=n>share</span><span class=p>)</span><span class=o>?</span><span class=p>;</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=kd>let</span><span class=w> </span><span class=n>newline</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=k>if</span><span class=w> </span><span class=n>now</span><span class=p>.</span><span class=n>is_empty</span><span class=p>()</span><span class=w> </span><span class=o>||</span><span class=w> </span><span class=n>now</span><span class=p>.</span><span class=n>ends_with</span><span class=p>(</span><span class=sc>&#39;\n&#39;</span><span class=p>)</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>                </span><span class=s>&#34;&#34;</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=p>}</span><span class=w> </span><span class=k>else</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>                </span><span class=s>&#34;</span><span class=se>\n</span><span class=s>&#34;</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=p>};</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=kd>let</span><span class=w> </span><span class=k>mut</span><span class=w> </span><span class=n>list</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>OpenOptions</span>::<span class=n>new</span><span class=p>()</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>                </span><span class=p>.</span><span class=n>append</span><span class=p>(</span><span class=kc>true</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>                </span><span class=p>.</span><span class=n>create</span><span class=p>(</span><span class=kc>true</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>                </span><span class=p>.</span><span class=n>open</span><span class=p>(</span><span class=n>share</span><span class=p>.</span><span class=n>join</span><span class=p>(</span><span class=no>LIST</span><span class=p>))</span><span class=o>?</span><span class=p>;</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=n>list</span><span class=p>.</span><span class=n>write_all</span><span class=p>(</span><span class=fm>format!</span><span class=p>(</span><span class=s>&#34;</span><span class=si>{newline}{line}</span><span class=se>\n</span><span class=s>&#34;</span><span class=p>).</span><span class=n>as_bytes</span><span class=p>())</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=n>Item</span>::<span class=n>Settings</span><span class=w> </span><span class=p>{</span><span class=w> </span><span class=n>file</span><span class=p>,</span><span class=w> </span><span class=n>role</span><span class=w> </span><span class=p>}</span><span class=w> </span><span class=o>=&gt;</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=c1>// 別の名前に全部書いてから、名前を付け替える
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=kd>let</span><span class=w> </span><span class=n>file</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>share</span><span class=p>.</span><span class=n>join</span><span class=p>(</span><span class=n>file</span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=kd>let</span><span class=w> </span><span class=n>tmp</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>file</span><span class=p>.</span><span class=n>with_file_name</span><span class=p>(</span><span class=s>&#34;.tools.conf.tmp&#34;</span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=n>fs</span>::<span class=n>write</span><span class=p>(</span><span class=o>&amp;</span><span class=n>tmp</span><span class=p>,</span><span class=w> </span><span class=n>template</span><span class=p>(</span><span class=n>share</span><span class=p>,</span><span class=w> </span><span class=n>role</span><span class=p>)</span><span class=o>?</span><span class=p>)</span><span class=o>?</span><span class=p>;</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=n>fs</span>::<span class=n>rename</span><span class=p>(</span><span class=o>&amp;</span><span class=n>tmp</span><span class=p>,</span><span class=w> </span><span class=o>&amp;</span><span class=n>file</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span></code></pre></td></tr></table></div></div><p>「さっきの圭の質問は、ここ」</p><p>奏が、いちばん下の枝を指した。</p><p>「<code>is_file()</code> だけで済みと言うには、ファイルがあるときには、もう書き終わってないといけない。だから、<code>.tools.conf.tmp</code> っていう別の名前に、先に全部書く。書けたら、<code>rename</code> で <code>tools.conf</code> に付け替える」</p><p>「書いてる途中で止まったら」</p><p>「残るのは <code>.tools.conf.tmp</code> のほう。<code>tools.conf</code> は、まだ無い。次に流したら、無いから書く。残った書きかけは、そのとき上から書き直される」</p><p>この道具が書くかぎり、プログラムが途中で止まっても、<code>tools.conf</code> という名前に書きかけは現れない。無いか、全部あるか、どちらかだ。だから、あることが済んだ証拠になる。見る単位を小さくするだけでは足りない。書きかけを「ある」に見せない置き方と、組で効く。</p><p>一覧のほうは、行の全体が同じかどうかで見る。だから、<code>work/mo</code> で切れた行があっても、森さんの行とは数えない。次に流すと、改行を足してから、正しい行を足す。先に改行を足さないと、前の行とくっついて、別のフォルダの名前になってしまう。切れた行そのものは、残る。</p><p><code>is_there</code> で見るところから <code>put</code> で足すところまでを、俺は頭の中で1本につないでみた。要るもの1つにつき、こう進む。</p><p><img src=/public_images/2026/code-pedalsmith-convergent-batch-rerun/infographic_2.svg loading=lazy alt="新しい seatprep が、1人分に要るものを1つずつ見る流れの図。もうあれば触らない。無ければ、フォルダは作り、一覧は末尾に1行足し、設定は .tools.conf.tmp に全部書いてから tools.conf に名前を付け替える。どの場合も次の1つへ進み、5つ見たらその人は終わる"></p><p>「流すよ」</p><p>写しは、止まった直後の形に作り直してある。名前は <code>seatprep</code> にした。名簿は6人のままだ。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>$ seatprep staff.csv
+</span></span><span class=line><span class=cl>変更なし: aoki
+</span></span><span class=line><span class=cl>変更なし: hara
+</span></span><span class=line><span class=cl>変更なし: kubo
+</span></span><span class=line><span class=cl>用意しました: mori (tools.conf)
+</span></span><span class=line><span class=cl>用意しました: nagai (scenes/ renders/ refs/ backup.list tools.conf)
+</span></span><span class=line><span class=cl>用意しました: sato (scenes/ renders/ refs/ backup.list tools.conf)
+</span></span><span class=line><span class=cl>用意 3人、変更なし 3人
+</span></span><span class=line><span class=cl>$ echo $?
+</span></span><span class=line><span class=cl>0
+</span></span></code></pre></td></tr></table></div></div><p>俺は上から読んだ。青木さん、原さん、久保さんは、変更なし。永井さんと佐藤さんは、5つとも足した。</p><p>森さんは、<code>tools.conf</code> だけ。</p><p>そこを、もう1回読んだ。</p><p>「足りなかったものだけだ。……誰も、教えてないのに」</p><p>「教えてないって、何をですか」</p><p>灰谷さんが、スケッチブックから顔を上げた。</p><p>「森さんが、どこまで進んでいたかです。名簿は6人のまま、直してません。昨日ここで止まりました、とも言ってない。なのに、この道具は、森さんには設定だけが足りないって分かってる」</p><p>どこに書いてあったのか。考えるまでもなかった。フォルダが3つある。一覧に行がある。設定ファイルが無い。昨日どこまで済んだかは、昨日できたものを見れば、そこに全部残っている。</p><p>俺の手順書は、それを人に覚えさせようとしていた。途中で止まった1人を、済んだほうに入れるか、残りのほうに入れるか。書き方が足りなかったわけじゃない。どちらかに入れさせようとしたところで、もう外れていた。</p><p>「覚えておくのは、打つ人じゃなかった。AI でもない。置いてあるもの自体だ」</p><p><code>backup.list</code> は、8行になっていた。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span><span class=lnt>5
+</span><span class=lnt>6
+</span><span class=lnt>7
+</span><span class=lnt>8
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>work/ito
+</span></span><span class=line><span class=cl>work/endo
+</span></span><span class=line><span class=cl>work/aoki
+</span></span><span class=line><span class=cl>work/hara
+</span></span><span class=line><span class=cl>work/kubo
+</span></span><span class=line><span class=cl>work/mori
+</span></span><span class=line><span class=cl>work/nagai
+</span></span><span class=line><span class=cl>work/sato
+</span></span></code></pre></td></tr></table></div></div><p>奏は、棚からペダルを1台下ろして、作業台に置いた。ツマミの1つに指を添える。</p><p>「ツマミの位置って、時計の針の向きで言うんです。真上が12時、真横の右が3時」</p><p>指が、ツマミを少しだけ右へ回した。</p><p>「これを、右に少し回して、って頼まれたとします。もう一度お願い、って言われるたびに、もう少し回る。頼まれた数だけ、音が変わっていく」</p><p>もう少し、右へ。それから、印を真横に合わせて、手を止めた。</p><p>「3時に合わせて、なら。もう3時にあれば、手は動かさない。何回頼まれても、3時です」</p><p>奏はツマミから指を離して、画面を指した。</p><p>「前の道具は、この行を1行足す、って書いてありました。今度のは、この行がある、って書いてある。いちばんの違いは、そこです」</p><p>灰谷さんは、スケッチブックに丸を1つ描いて、右の真横に短い線を入れた。その横に、ある、とだけ書いた。</p><p>「1つ、心配なことがあります」</p><p>描き終えてから、灰谷さんが言った。</p><p>「青木さん、さっき自分の筆に直しましたよね。今度の道具を流したら、また元の筆で上書きされませんか。3回目の電話は、もらいたくなくて」</p><p>「されません。設定は、あるかどうかだけを見ます。中身は見ないので」</p><p>奏は写しの青木さんの <code>brush</code> を書き換えて、流して見せた。<code>変更なし: aoki</code>。書き換えた筆は、そのまま残っている。</p><p>「その代わり、逆もあります。あとから雛形のほうを変えても、済んだ人には届きません。全員にそろえて届かせたいなら、別の決め方が要ります。中身まで雛形と同じであること、をあるべき状態にするとか」</p><p>灰谷さんは、しばらく考えていた。瓶の中の筆に目をやり、それから言った。</p><p>「筆は、その人のものなので。いいです。最初に1つ渡したら、あとは好きに変えてもらうほうが」</p><p>どこまでをあるべき状態とするかは、道具からは決まらない。決めるのは、道具の持ち主だ。</p><p>「AI にも、頼んでみますね」</p><p>奏は、止まった直後の形の写しと新しい <code>seatprep</code> を置いて、昨日の灰谷さんの文をそのまま渡した。手順書も同じものだ。俺は、返ってきた画面を読んだ。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span><span class=lnt>5
+</span><span class=lnt>6
+</span><span class=lnt>7
+</span><span class=lnt>8
+</span><span class=lnt>9
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>$ ./bin/seatprep staff.csv; echo &#34;exit=$?&#34;
+</span></span><span class=line><span class=cl>変更なし: aoki
+</span></span><span class=line><span class=cl>変更なし: hara
+</span></span><span class=line><span class=cl>変更なし: kubo
+</span></span><span class=line><span class=cl>用意しました: mori (tools.conf)
+</span></span><span class=line><span class=cl>用意しました: nagai (scenes/ renders/ refs/ backup.list tools.conf)
+</span></span><span class=line><span class=cl>用意しました: sato (scenes/ renders/ refs/ backup.list tools.conf)
+</span></span><span class=line><span class=cl>用意 3人、変更なし 3人
+</span></span><span class=line><span class=cl>exit=0
+</span></span></code></pre></td></tr></table></div></div><p>道具を動かしたのは、昨日と同じ1行だった。報告も、用意したものに触れたところだけを抜くと、こうなる。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>- 新しく用意: mori（tools.conf を作成）、nagai と sato（scenes/ renders/ refs/ backup.list tools.conf を作成）
+</span></span><span class=line><span class=cl>- 変更なし: aoki, hara, kubo（既に用意済み）
+</span></span></code></pre></td></tr></table></div></div><p>「昨日の報告には、一覧のことが出てこなかった。今度は <code>backup.list</code> が入ってる。道具が言ったから、AI も言えるんだ」</p><p>奏は、これも9回くり返した。9回とも、全員の名簿のまま、同じ1行を流して終わっている。二重になった回も、手で何かを足した回も無かった。5回は、先に写しで試してから流していた。</p><p>「前の道具で避けた4回のほうは、森さんをどうしてたんだ。あとで見せるって言ってた」</p><p>「3回は、AI が <code>fx.conf</code> の写しを、森さんの <code>tools.conf</code> として手で置いてた。森さんが途中だって、中を見て気づいたんだね。それで、道具には残りの2人だけを渡した。あとの1回は3人で流して、2行になった一覧から1行を消してた」</p><p>道具の外でやりくりして、同じところへ着いていた。先に写しで試したくなるのも、分かる。流し直していいのかどうかは、道具の外からは見えない。</p><p>「見えないなら、道具に言わせればいい。止まったときに」</p><p>奏は、写しから <code>fx.conf</code> を外して、流した。済んだ3人の <code>変更なし</code> の後に、2行が続いた。結果を書く標準出力とは分けて、エラー用の標準エラー出力に送っている。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>エラー: mori: 雛形 fx.conf を読めません: No such file or directory (os error 2)
+</span></span><span class=line><span class=cl>原因を直したら、同じコマンドをもう一度実行してください。済んだ分は変わりません
+</span></span></code></pre></td></tr></table></div></div><p>「灰谷さんの頼み方と、同じことを言ってますね」</p><p>俺が言うと、灰谷さんは口元を押さえた。</p><p>「もう一度、で、よかったんですね」</p><p>「はい。よくなかったのは、もう一度って言われると二重になる、道具のほうです」</p><p>奏は最後に、きれいな共有ドライブを2つ用意した。片方は前の道具で、もう片方は新しい道具で、6人分を1回で流す。<code>fx.conf</code> は、初めから置いておく。できあがりは、フォルダの並びも、ファイルの中身も同じだった。</p><p>「止まらずに1回で済んだときの結果は、変わりません。変えたのは、途中から始めたときと、済んだ後から始めたときの結果だけです」</p><h2 id=変更なし6人>変更なし、6人</h2><p>本物に使う前に、奏はテストを走らせた。Rust では <code>cargo test</code> で、用意したテストをまとめて動かせる。ビルドした道具を実際に起こして、写しの共有ドライブに流し、残ったものを見る。新しい <code>seatprep</code> のテストは15本ある。長いので途中は省く。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>running 15 tests
+</span></span><span class=line><span class=cl>...
+</span></span><span class=line><span class=cl>test killed_while_writing_settings_leaves_no_half_tools_conf ... ok
+</span></span><span class=line><span class=cl>test rerun_after_a_stop_adds_only_what_is_missing ... ok
+</span></span><span class=line><span class=cl>test a_clean_run_leaves_the_same_share_as_before ... ok
+</span></span><span class=line><span class=cl>test one_missing_folder_is_the_only_thing_added ... ok
+</span></span><span class=line><span class=cl>test settings_a_person_edited_are_kept ... ok
+</span></span><span class=line><span class=cl>test the_second_run_changes_nothing ... ok
+</span></span><span class=line><span class=cl>test what_is_already_doubled_stays_doubled ... ok
+</span></span><span class=line><span class=cl>...
+</span></span><span class=line><span class=cl>test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+</span></span></code></pre></td></tr></table></div></div><p>「いちばん上のは、書いてる途中で本当に止めてるのか」</p><p>「うん。設定を書いてる最中に、プログラムを終わらせる。<code>tools.conf</code> が現れてないことと、次に流したら全部そろうことを見てる」</p><p>それから奏は、わざと1か所を壊した。<code>is_there</code> の一覧の枝を、いつも無いと答えるようにする。見ずに毎回足す、前の道具と同じ形だ。止まったところから流し直すテストが、落ちた。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>rerun_after_a_stop_adds_only_what_is_missing --- FAILED
+</span></span></code></pre></td></tr></table></div></div><p>変更なしのはずの3人が、<code>用意しました: aoki (backup.list)</code> のように、一覧の行をもう1回足されている。落ちたのは、これを入れて4本だった。2回目に流しても何も変わらないことを見るテストも、その中にある。</p><p>CLI の設計指針の <a class=link href=https://clig.dev/ target=_blank rel=noopener>clig.dev</a> に、これと近い項目がある。俺はページを開いて、2人に見せた。一時的な失敗、たとえば接続が切れて止まったときのことだ。</p><blockquote><p>you should be able to hit &lt;up> and &lt;enter> and it should pick up from where it left off.</p></blockquote><p>上矢印で直前の1行を呼び出して、Enter を押せば、止まったところから進むべきだ、という。</p><p>「雛形が無いのは、一時的な失敗じゃない。待っていても直らないからな。だけど、直した後の形は同じだ。上矢印と Enter で済む」</p><p>俺は、自分の会社のほうを考え始めていた。</p><p>「うちの道具は、俺のほかにも打つ人がいるんだ。2人が同時に流したら、どうなる」</p><p>「二重になることがある」</p><p>奏は、ごまかさなかった。</p><p>「見てから足すまでに、少し間がある。片方が一覧を見て、無いって思う。足す前に、もう片方も見て、無いって思う。それで、2人とも足す。そこは守ってない」</p><p>「じゃあ、同時に流さない約束が要るな」</p><p>「うん。それと、守れるって言えるのは、プログラムが途中で止まったときまで。電源が落ちたときのことまでは、言えない。試したのも、私の端末の上だけ。共有ドライブ越しの付け替えがどうなるかは、使う共有ドライブで確かめて」</p><p>「あの、ついでに、いいですか」</p><p>灰谷さんが、鉛筆を挟んだままの手を上げた。</p><p>「6人に、案内のメールも送るんです。作業場所ができました、って。この道具が、一緒に送ってくれたら楽だなと思って。それも、足りない人にだけ」</p><p>「メールは、入れないほうがいいです」</p><p>「送るだけですけど」</p><p>「送ったかどうかを、あとから見に行けないので」</p><p>奏は、画面の <code>backup.list</code> を指した。</p><p>「行があるかは、ここを見れば分かります。メールは、届いた先の人の受信箱の中です。見られないと、足りないかどうかを決められない。途中で止まって流し直したら、同じ案内が2通届きます」</p><p>そういう操作には、別の仕組みが要る。頼む側が1件ごとに印を付けておき、受けた側がその印で送り直しを見分けるやり方だ。冪等性キーという。<a class=link href=/2026/12/07/070705/>予約を送り直したら2件になった話</a>に出てくる。</p><p>「場所を用意する道具と、知らせる道具は、分けておきましょう。<code>seatprep</code> がするのは、用意だけ」</p><p>灰谷さんは頷いて、スケッチブックに書いた。メールは別。</p><p>俺は、奏の並べた窓をもう1回眺めた。AI で試したのは2026年12月で、1つの頼み、1つの道具の新旧2つの版、1社の3つのモデルの範囲だ。</p><p>これとは別に、奏は、同じことをする小さな試作で、ほかの頼み方も試していた。AI に最初から流させて、途中で止まらせたとき。止まった画面を貼って、続きを頼んだとき。どちらも、二重は残らなかった。</p><p>頼み方で避けられることはある。それでも、原因を直して、もう一度と頼むのは、いちばん自然な頼み方だ。そこで二重になるなら、直すのは道具のほうだ。</p><p>年が明けたら、会社の権限付けの CLI を直す。1件ずつ、権限がもう付いているかを見て、付いていなければ付ける。手順書の、済んだ行を名簿から消す1行は、削る。止まった1人をどちらに入れるかは、もう決めなくていい。</p><p>「本物のほうは、もう二重になってますよね」</p><p>灰谷さんが、自分の PC を引き寄せた。</p><p>「原さんと久保さんの設定と、一覧の4行。この道具を流したら、余ったほうを消してくれたりは……」</p><p>「しません」と奏が言った。</p><p>「人が、わざと書いた行かもしれないので。昨日の道具が足した行なのか、誰かが書いた行なのか、道具には見分けがつきません。足りないものは足せても、余ってるものは消せない。そこは、灰谷さんが見て決めてください」</p><p>「じゃあ、自分で直します。2人と、4行ですから」</p><p>灰谷さんは、原さんの <code>tools.conf</code> を開いた。2組が同じ中身なのを確かめて、下の2行を消す。久保さんのも、同じようにした。青木さんの分は、電話のときに青木さんが消している。開いてみると、<code>flat-dry</code> の1組だけになっていた。</p><p><code>backup.list</code> は、上から1行ずつ指でたどった。2回目に出てきた <code>work/aoki</code>、<code>work/hara</code>、<code>work/kubo</code>、<code>work/mori</code> を消す。8行になった。</p><p>新しい <code>seatprep</code> を置いて、灰谷さんは本物の共有ドライブに向けて打った。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span><span class=lnt>5
+</span><span class=lnt>6
+</span><span class=lnt>7
+</span><span class=lnt>8
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>$ seatprep staff.csv
+</span></span><span class=line><span class=cl>変更なし: aoki
+</span></span><span class=line><span class=cl>変更なし: hara
+</span></span><span class=line><span class=cl>変更なし: kubo
+</span></span><span class=line><span class=cl>変更なし: mori
+</span></span><span class=line><span class=cl>変更なし: nagai
+</span></span><span class=line><span class=cl>変更なし: sato
+</span></span><span class=line><span class=cl>用意 0人、変更なし 6人
+</span></span></code></pre></td></tr></table></div></div><p>灰谷さんは、出てきた7行を上から下まで読んだ。それから、上矢印を押して、Enter を押した。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span><span class=lnt>5
+</span><span class=lnt>6
+</span><span class=lnt>7
+</span><span class=lnt>8
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>$ seatprep staff.csv
+</span></span><span class=line><span class=cl>変更なし: aoki
+</span></span><span class=line><span class=cl>変更なし: hara
+</span></span><span class=line><span class=cl>変更なし: kubo
+</span></span><span class=line><span class=cl>変更なし: mori
+</span></span><span class=line><span class=cl>変更なし: nagai
+</span></span><span class=line><span class=cl>変更なし: sato
+</span></span><span class=line><span class=cl>用意 0人、変更なし 6人
+</span></span></code></pre></td></tr></table></div></div><p>「何も、起きませんね」</p><p>声を立てて笑った。今日、初めて聞く笑い声だった。</p><p>灰谷さんは PC を閉じて、新聞紙の前に座り直した。箱の青の上に、雲が乾いている。瓶から筆を取り、白を少しだけ含ませて、雲の右の端に近づけた。</p><p>そのまま、しばらく見ていた。</p><p>筆は、どこにも触れなかった。灰谷さんは箱を新聞紙に戻し、筆を瓶の水に沈めて、ゆすいだ。白がほどけて、水の中に広がっていく。</p><p>床の下からは、やっぱり何も聞こえなかった。</p><h2 id=裏蓋のシール>裏蓋のシール</h2><ul><li><strong>コマンド</strong>: <code>seatprep</code></li><li><strong>外出しした苦手</strong>（AI がつまずいた点）: 途中で止まった後、どこまで済んだかを見分けること</li><li><strong>IN</strong>（入力）: 引数で名簿（1行に <code>名前,担当</code>）。共有ドライブの場所は <code>seatprep.json</code></li><li><strong>OUT</strong>（出力）: stdout に、変わらなかった人と、足したものの名前。stderr に、止まった理由と次の一手</li><li><strong>LED</strong>（終了コード）: <code>0</code> = 名簿の全員分がそろっている（何もしなかったときも） / <code>1</code> = 読めない・書けないで止まった / <code>2</code> = 使い方か名簿の誤り</li><li><strong>しないこと</strong>: 人が直した設定の上書き、すでに二重の行の片付け、案内のメール</li><li><strong>効く場面</strong>: 途中で止まりうる一括の用意を、同じ1行で流し直したいとき。収束する操作（あるべき状態と比べ、足りない分だけを足す）にする</li></ul><p>これまでの小箱（前の回のコマンド）: <a class=link href=/2026/12/20/070705/><code>count</code></a>・<a class=link href=/2026/12/21/070705/><code>when</code></a>・<a class=link href=/2026/12/22/070705/><code>logtally</code></a>・<a class=link href=/2026/12/23/070705/><code>stockls</code></a>・<a class=link href=/2026/12/24/070705/><code>photoprep</code></a>・<a class=link href=/2026/12/25/070705/><code>purge-takes</code></a>・<a class=link href=/2026/12/26/070705/><code>gloss</code></a>・<a class=link href=/2026/12/27/070705/><code>slots</code></a>・<a class=link href=/2026/12/28/070705/><code>trailren</code></a>・<a class=link href=/2026/12/29/070705/><code>billpull</code></a></p></section><footer class=article-footer><section class=article-tags><a href=/tags/cli/>Cli</a>
+<a href=/tags/coding-agent/>Coding-Agent</a>
+<a href=/tags/rust/>Rust</a>
+<a href=/tags/idempotency/>Idempotency</a>
+<a href=/tags/convergence/>Convergence</a>
+<a href=/tags/duplicate-config/>Duplicate-Config</a>
+<a href=/tags/code-pedalsmith/>Code-Pedalsmith</a></section><nav class=series-nav-container aria-label=シリーズ連載ナビゲーション><div class=series-nav-header><span class=series-badge>連載</span>
+<a href=/2026/12/20/060705/ class=series-title>コードペダルスミス</a><span class=series-count>第11話 / 全12話</span></div><div class=series-nav-grid><a href=/2026/12/29/070705/ class="series-nav-card prev" rel=prev><span class=series-nav-direction>← 前の話</span>
+<span class=series-nav-card-title>AIに請求書を取り込ませたら、APIの鍵がプロセスの一覧に平文で出ていた</span>
+</a><a href=/2026/12/20/060705/ class=series-nav-toc-btn><span>連載目次</span>
+</a><a href=/2026/12/31/070705/ class="series-nav-card next" rel=next><span class=series-nav-direction>次の話 →</span>
+<span class=series-nav-card-title>同じ名簿で欠席者をAIに2回調べさせたら、16人と14人で答えが割れた</span></a></div></nav></footer></article><aside class=related-content--wrapper><h2 class=section-title>関連するコンテンツ</h2><div class=related-content><div class="flex article-list--tile"><article class=has-image><a href=/2026/12/31/070705/><div class=article-image><img src=/public_images/2026/code-pedalsmith-pipe-small-tools/header.webp loading=lazy data-key data-hash=/public_images/2026/code-pedalsmith-pipe-small-tools/header.webp></div><div class=article-details><h2 class=article-title>同じ名簿で欠席者をAIに2回調べさせたら、16人と14人で答えが割れた</h2></div></a></article><article class=has-image><a href=/2026/12/29/070705/><div class=article-image><img src=/public_images/2026/code-pedalsmith-secret-via-env-stdin/header.webp loading=lazy data-key data-hash=/public_images/2026/code-pedalsmith-secret-via-env-stdin/header.webp></div><div class=article-details><h2 class=article-title>AIに請求書を取り込ませたら、APIの鍵がプロセスの一覧に平文で出ていた</h2></div></a></article><article class=has-image><a href=/2026/12/28/070705/><div class=article-image><img src=/public_images/2026/code-pedalsmith-dry-run-rename-plan/header.webp loading=lazy data-key data-hash=/public_images/2026/code-pedalsmith-dry-run-rename-plan/header.webp></div><div class=article-details><h2 class=article-title>AIに写真96枚の名前を付け替えさせたら、道具は1248枚を書き換えていた</h2></div></a></article><article class=has-image><a href=/2026/12/27/070705/><div class=article-image><img src=/public_images/2026/code-pedalsmith-did-you-mean-flag/header.webp loading=lazy data-key data-hash=/public_images/2026/code-pedalsmith-did-you-mean-flag/header.webp></div><div class=article-details><h2 class=article-title>AIに撮影スタジオの予約を入れさせたら、頼まれた機材が台帳から抜けていた</h2></div></a></article><article class=has-image><a href=/2026/12/26/070705/><div class=article-image><img src=/public_images/2026/code-pedalsmith-example-first-help/header.webp loading=lazy data-key data-hash=/public_images/2026/code-pedalsmith-example-first-help/header.webp></div><div class=article-details><h2 class=article-title>AIに用語集へ訳語を登録させたら、英語と日本語が逆に入っていた</h2></div></a></article></div></div></aside><div class=disqus-container><div id=disqus_thread></div><script>window.disqus_config=function(){},function(){if(["localhost","127.0.0.1"].indexOf(window.location.hostname)!=-1){document.getElementById("disqus_thread").innerHTML="Disqus comments not available by default when the website is previewed locally.";return}var t=document,e=t.createElement("script");e.async=!0,e.src="//nqounet.disqus.com/embed.js",e.setAttribute("data-timestamp",+new Date),(t.head||t.body).appendChild(e)}()</script><noscript>Please enable JavaScript to view the <a href=https://disqus.com/?ref_noscript>comments powered by Disqus.</a></noscript><a href=https://disqus.com class=dsq-brlink>comments powered by <span class=logo-disqus>Disqus</span></a></div><style>.disqus-container{background-color:var(--card-background);border-radius:var(--card-border-radius);box-shadow:var(--shadow-l1);padding:var(--card-padding)}</style><script>window.addEventListener("onColorSchemeChange",e=>{typeof DISQUS=="object"&&DISQUS.reset({reload:!0})})</script><footer class=site-footer><section class=copyright>&copy;
+2000 -
+2027 設計パターンを疑え</section><section class=powerby>システム開発・AIワークフローのご相談は <a href=https://www.meetsource.work/#contact target=_blank rel=noopener>Meetsource</a> へ<br><a href=https://gohugo.io/ target=_blank rel=noopener>Hugo</a> で構築されています。<br>テーマ <b><a href=https://github.com/CaiJimmy/hugo-theme-stack target=_blank rel=noopener data-version=3.29.0>Stack</a></b> は <a href=https://jimmycai.com target=_blank rel=noopener>Jimmy</a> によって設計されています。</section></footer><div class=pswp tabindex=-1 role=dialog aria-hidden=true><div class=pswp__bg></div><div class=pswp__scroll-wrap><div class=pswp__container><div class=pswp__item></div><div class=pswp__item></div><div class=pswp__item></div></div><div class="pswp__ui pswp__ui--hidden"><div class=pswp__top-bar><div class=pswp__counter></div><button class="pswp__button pswp__button--close" title="Close (Esc)"></button>
+<button class="pswp__button pswp__button--share" title=Share></button>
+<button class="pswp__button pswp__button--fs" title="Toggle fullscreen"></button>
+<button class="pswp__button pswp__button--zoom" title="Zoom in/out"></button><div class=pswp__preloader><div class=pswp__preloader__icn><div class=pswp__preloader__cut><div class=pswp__preloader__donut></div></div></div></div></div><div class="pswp__share-modal pswp__share-modal--hidden pswp__single-tap"><div class=pswp__share-tooltip></div></div><button class="pswp__button pswp__button--arrow--left" title="Previous (arrow left)">
+</button>
+<button class="pswp__button pswp__button--arrow--right" title="Next (arrow right)"></button><div class=pswp__caption><div class=pswp__caption__center></div></div></div></div></div><script src=https://cdn.jsdelivr.net/npm/photoswipe@4.1.3/dist/photoswipe.min.js integrity="sha256-ePwmChbbvXbsO02lbM3HoHbSHTHFAeChekF1xKJdleo=" crossorigin=anonymous defer></script><script src=https://cdn.jsdelivr.net/npm/photoswipe@4.1.3/dist/photoswipe-ui-default.min.js integrity="sha256-UKkzOn/w1mBxRmLLGrSeyB4e1xbrp4xylgAWb3M42pU=" crossorigin=anonymous defer></script><link rel=stylesheet href=https://cdn.jsdelivr.net/npm/photoswipe@4.1.3/dist/default-skin/default-skin.min.css crossorigin=anonymous><link rel=stylesheet href=https://cdn.jsdelivr.net/npm/photoswipe@4.1.3/dist/photoswipe.min.css crossorigin=anonymous></main></div><script src=https://cdn.jsdelivr.net/npm/node-vibrant@3.1.6/dist/vibrant.min.js integrity="sha256-awcR2jno4kI5X0zL8ex0vi2z+KMkF24hUW8WePSA9HM=" crossorigin=anonymous></script><script type=text/javascript src=/ts/main.1e9a3bafd846ced4c345d084b355fb8c7bae75701c338f8a1f8a82c780137826.js defer></script><script>(function(){const e=document.createElement("link");e.href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700&display=swap",e.type="text/css",e.rel="stylesheet",document.head.appendChild(e)})()</script></body></html>

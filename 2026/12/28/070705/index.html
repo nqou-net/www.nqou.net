@@ -1,0 +1,533 @@
+<!doctype html><html lang=ja dir=ltr><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><meta name=description content="AIエージェントに写真96枚の名前を付け替えさせたら、道具は1248枚を書き換えていた。AIは道具の一覧表示から範囲を見立てたが、一覧表示は実行と別のコードだった。計画を作る関数を1つにし、dry-runと適用の両方がそれを使うCLIをRustで作る（dry-run）"><title>AIに写真96枚の名前を付け替えさせたら、道具は1248枚を書き換えていた</title><link rel=canonical href=https://www.nqou.net/2026/12/28/070705/><link rel=stylesheet href=/scss/style.min.fa88ac85e4f9588dc0fd86ae034b90aba76c57ec6d80f5fb0312acc57be21482.css><meta property='og:title' content="AIに写真96枚の名前を付け替えさせたら、道具は1248枚を書き換えていた"><meta property='og:description' content="AIエージェントに写真96枚の名前を付け替えさせたら、道具は1248枚を書き換えていた。AIは道具の一覧表示から範囲を見立てたが、一覧表示は実行と別のコードだった。計画を作る関数を1つにし、dry-runと適用の両方がそれを使うCLIをRustで作る（dry-run）"><meta property='og:url' content='https://www.nqou.net/2026/12/28/070705/'><meta property='og:site_name' content='設計パターンを疑え'><meta property='og:type' content='article'><meta property='article:section' content='Post'><meta property='article:tag' content='cli'><meta property='article:tag' content='coding-agent'><meta property='article:tag' content='rust'><meta property='article:tag' content='dry-run'><meta property='article:tag' content='bulk-rename'><meta property='article:tag' content='destructive-operation'><meta property='article:tag' content='code-pedalsmith'><meta property='article:published_time' content='2026-12-28T07:07:05+09:00'><meta property='article:modified_time' content='2026-12-28T07:07:05+09:00'><meta property='og:image' content='https://www.nqou.net/public_images/2026/code-pedalsmith-dry-run-rename-plan/header.webp'><meta name=twitter:site content="@nqounet"><meta name=twitter:creator content="@nqounet"><meta name=twitter:title content="AIに写真96枚の名前を付け替えさせたら、道具は1248枚を書き換えていた"><meta name=twitter:description content="AIエージェントに写真96枚の名前を付け替えさせたら、道具は1248枚を書き換えていた。AIは道具の一覧表示から範囲を見立てたが、一覧表示は実行と別のコードだった。計画を作る関数を1つにし、dry-runと適用の両方がそれを使うCLIをRustで作る（dry-run）"><meta name=twitter:card content="summary_large_image"><meta name=twitter:image content='https://www.nqou.net/public_images/2026/code-pedalsmith-dry-run-rename-plan/header.webp'><link rel="shortcut icon" href=/favicon.png><style>@import 'https://fonts.googleapis.com/css2?family=Noto+Sans+JP&display=swap';:root{--base-font-family:Arial,"Noto Sans JP",sans-serif}</style><link rel=stylesheet href=/css/linkcard.css><link rel=stylesheet href=/css/series-nav.css><script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3923446804785015" crossorigin=anonymous></script><script src=https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js defer></script><script defer>document.addEventListener("DOMContentLoaded",function(){try{typeof mermaid!="undefined"&&document.querySelector(".mermaid")&&mermaid.initialize({startOnLoad:!0,securityLevel:"strict"})}catch(e){console.warn("Mermaid failed to initialize:",e)}})</script><script async src="https://www.googletagmanager.com/gtag/js?id=G-E50H9ESN7E"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag("js",new Date),gtag("config","G-E50H9ESN7E")</script><script type=application/ld+json>{"@context":"https://schema.org","@type":"BlogPosting","author":{"@type":"Person","name":"若林信敬","url":"https://www.nqou.net/page/about/"},"dateModified":"2026-12-28T07:07:05+09:00","datePublished":"2026-12-28T07:07:05+09:00","description":"AIエージェントに写真96枚の名前を付け替えさせたら、道具は1248枚を書き換えていた。AIは道具の一覧表示から範囲を見立てたが、一覧表示は実行と別のコードだった。計画を作る関数を1つにし、dry-runと適用の両方がそれを使うCLIをRustで作る（dry-run）","headline":"AIに写真96枚の名前を付け替えさせたら、道具は1248枚を書き換えていた","image":"https://www.nqou.net/public_images/2026/code-pedalsmith-dry-run-rename-plan/header.webp","mainEntityOfPage":{"@id":"https://www.nqou.net/2026/12/28/070705/","@type":"WebPage"},"publisher":{"@type":"Organization","logo":{"@type":"ImageObject","url":"https://www.nqou.net/public_images/blog-nqounet-square.jpg"},"name":"設計パターンを疑え"}}</script></head><body class=article-page><script>(function(){const e="StackColorScheme";localStorage.getItem(e)||localStorage.setItem(e,"auto")})()</script><script>(function(){const t="StackColorScheme",e=localStorage.getItem(t),n=window.matchMedia("(prefers-color-scheme: dark)").matches===!0;e=="dark"||e==="auto"&&n?document.documentElement.dataset.scheme="dark":document.documentElement.dataset.scheme="light"})()</script><div class="container main-container flex on-phone--column extended"><aside class="sidebar left-sidebar sticky"><button class="hamburger hamburger--spin" type=button id=toggle-menu aria-label=メニューを開く・閉じる>
+<span class=hamburger-box><span class=hamburger-inner></span></span></button><header><figure class=site-avatar><a href=/><img src=/public_images/blog-nqounet-square.jpg width=300 height=300 class=site-logo loading=lazy alt=Avatar></a></figure><div class=site-meta><h1 class=site-name><a href=/>設計パターンを疑え</a></h1><h2 class=site-description>名前の嘘を暴き、意図で設計を語る</h2></div></header><ol class=menu-social><li><a href=https://github.com/nqounet target=_blank title=GitHub rel=me><svg class="icon icon-tabler icon-tabler-brand-github" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6.0 00-1.3-3.2 4.2 4.2.0 00-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3.0 00-6.2.0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2.0 00-.1 3.2A4.6 4.6.0 004 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg></a></li><li><a href=https://x.com/nqounet target=_blank title=X rel=me><svg class="icon icon-tabler icon-tabler-brand-twitter" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M22 4.01c-1 .49-1.98.689-3 .99-1.121-1.265-2.783-1.335-4.38-.737S11.977 6.323 12 8v1c-3.245.083-6.135-1.395-8-4 0 0-4.182 7.433 4 11-1.872 1.247-3.739 2.088-6 2 3.308 1.803 6.913 2.423 10.034 1.517 3.58-1.04 6.522-3.723 7.651-7.742a13.84 13.84.0 00.497-3.753C20.18 7.773 21.692 5.25 22 4.009z"/></svg></a></li></ol><ol class=menu id=main-menu><li><a href=/><svg class="icon icon-tabler icon-tabler-home" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><polyline points="5 12 3 12 12 3 21 12 19 12"/><path d="M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/><path d="M9 21v-6a2 2 0 012-2h2a2 2 0 012 2v6"/></svg>
+<span>Home</span></a></li><li><a href=/about/><svg class="icon icon-tabler icon-tabler-user" width="44" height="44" viewBox="0 0 24 24" stroke-width="1.5" stroke="#bababa" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><circle cx="12" cy="7" r="4"/><path d="M6 21v-2a4 4 0 014-4h4a4 4 0 014 4v2"/></svg>
+<span>About</span></a></li><li><a href=https://www.meetsource.work/#contact target=_blank><svg class="icon icon-tabler icon-tabler-messages" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><path d="M21 14l-3-3h-7a1 1 0 01-1-1V4a1 1 0 011-1h9a1 1 0 011 1v10"/><path d="M14 15v2a1 1 0 01-1 1H6l-3 3V11a1 1 0 011-1h2"/></svg>
+<span>お仕事のご依頼</span></a></li><li><a href=/series/><svg class="icon icon-tabler icon-tabler-hash" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><line x1="5" y1="9" x2="19" y2="9"/><line x1="5" y1="15" x2="19" y2="15"/><line x1="11" y1="4" x2="7" y2="20"/><line x1="17" y1="4" x2="13" y2="20"/></svg>
+<span>連載</span></a></li><li><a href=/archives/><svg class="icon icon-tabler icon-tabler-archive" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><rect x="3" y="4" width="18" height="4" rx="2"/><path d="M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
+<span>Archives</span></a></li><li><a href=/search/><svg class="icon icon-tabler icon-tabler-search" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><circle cx="10" cy="10" r="7"/><line x1="21" y1="21" x2="15" y2="15"/></svg>
+<span>Search</span></a></li><li><a href=/links/><svg class="icon icon-tabler icon-tabler-link" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><path d="M10 14a3.5 3.5.0 005 0l4-4a3.5 3.5.0 00-5-5l-.5.5"/><path d="M14 10a3.5 3.5.0 00-5 0l-4 4a3.5 3.5.0 005 5l.5-.5"/></svg>
+<span>Links</span></a></li><li><a href=/privacy-policy/><svg class="icon icon-tabler icon-tabler-shield-lock" width="44" height="44" viewBox="0 0 24 24" stroke-width="1.5" stroke="#bababa" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M12 3a12 12 0 008.5 3A12 12 0 0112 21 12 12 0 013.5 6 12 12 0 0012 3"/><path d="M11 11a1 1 0 102 0 1 1 0 10-2 0"/><path d="M12 12v2.5"/></svg>
+<span>プライバシーポリシー</span></a></li><li><a href=/contact/><svg class="icon icon-tabler icon-tabler-mail" width="44" height="44" viewBox="0 0 24 24" stroke-width="1.5" stroke="#bababa" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M3 7a2 2 0 012-2h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V7"/><path d="M3 7l9 6 9-6"/></svg>
+<span>お問い合わせ</span></a></li><li class=menu-bottom-section><ol class=menu><li id=dark-mode-toggle><svg class="icon icon-tabler icon-tabler-toggle-left" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><circle cx="8" cy="12" r="2"/><rect x="2" y="6" width="20" height="12" rx="6"/></svg>
+<svg class="icon icon-tabler icon-tabler-toggle-right" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><circle cx="16" cy="12" r="2"/><rect x="2" y="6" width="20" height="12" rx="6"/></svg>
+<span>ダークモード</span></li></ol></li></ol></aside><aside class="sidebar right-sidebar sticky"><section class="widget archives"><div class=widget-icon><svg class="icon icon-tabler icon-tabler-hash" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><line x1="5" y1="9" x2="19" y2="9"/><line x1="5" y1="15" x2="19" y2="15"/><line x1="11" y1="4" x2="7" y2="20"/><line x1="17" y1="4" x2="13" y2="20"/></svg></div><h2 class="widget-title section-title">目次</h2><div class=widget--toc><nav id=TableOfContents><ol><li><a href=#96枚と1248枚>96枚と1248枚</a></li><li><a href=#0件の一覧表示>0件の一覧表示</a></li><li><a href=#適用と同じ計画を見せるdry-run>適用と同じ計画を見せる——dry-run</a></li><li><a href=#引き出しのラベル>引き出しのラベル</a></li><li><a href=#裏蓋のシール>裏蓋のシール</a></li></ol></nav></div></section></aside><main class="main full-width"><article class="has-image main-article"><header class=article-header><div class=article-image><a href=/2026/12/28/070705/><img src=/public_images/2026/code-pedalsmith-dry-run-rename-plan/header.webp loading=lazy alt="Featured image of post AIに写真96枚の名前を付け替えさせたら、道具は1248枚を書き換えていた"></a></div><div class=article-details><header class=article-category><a href=/categories/tech/>Tech</a></header><div class=article-title-wrapper><h2 class=article-title><a href=/2026/12/28/070705/>AIに写真96枚の名前を付け替えさせたら、道具は1248枚を書き換えていた</a></h2><h3 class=article-subtitle>AIエージェントに写真96枚の名前を付け替えさせたら、道具は1248枚を書き換えていた。AIは道具の一覧表示から範囲を見立てたが、一覧表示は実行と別のコードだった。計画を作る関数を1つにし、dry-runと適用の両方がそれを使うCLIをRustで作る（dry-run）</h3></div><footer class=article-time><div><svg class="icon icon-tabler icon-tabler-calendar-time" width="56" height="56" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><path d="M11.795 21H5a2 2 0 01-2-2V7a2 2 0 012-2h12a2 2 0 012 2v4"/><circle cx="18" cy="18" r="4"/><path d="M15 3v4"/><path d="M7 3v4"/><path d="M3 11h16"/><path d="M18 16.496V18l1 1"/></svg>
+<time class=article-time--published>2026-12-28</time></div><div><svg class="icon icon-tabler icon-tabler-clock" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z"/><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+<time class=article-time--reading>読了時間: 22分</time></div></footer></div><div class=series-top-banner><span class=series-badge>連載</span>
+<a href=/2026/12/20/060705/ class=series-title>コードペダルスミス</a>
+<span class=series-count>（第9話 / 全12話）</span><div class=series-nav-links><a href=/2026/12/27/070705/ title=AIに撮影スタジオの予約を入れさせたら、頼まれた機材が台帳から抜けていた>← 前の話</a><a href=/2026/12/20/060705/>目次</a><a href=/2026/12/29/070705/ title=AIに請求書を取り込ませたら、APIの鍵がプロセスの一覧に平文で出ていた>次の話 →</a></div></div></header><section class=article-content><h2 id=96枚と1248枚>96枚と1248枚</h2><p>AI エージェントに、写真96枚の名前を付け替えさせた。終わってみると、道具は1248枚の名前を書き換えていた。AI は付け替える前に道具を確かめ、どこまで付け替えるかも人に訊いていた。訊かれた人は、96枚だけと答えていた。</p><p>日曜の昼に工房へ来るのは、初めてだった。</p><p>ライブハウスの入口の脇から、外階段を上がる。いつもなら、この階段の途中で、下のリハーサルのベースが足の裏に来る。今日は何も来ない。入口のシャッターは下りたままで、張り紙の公演は夕方からだった。自分の靴の音だけが、鉄の段に響いた。</p><p>扉を開けると、話はもう始まっていた。</p><p>作業台に、ノート PC が開いている。前に座っているのは、30代くらいの人だった。厚手のフリースの袖をまくっていて、キーボードに置いた指の爪の間に、うっすらと土が残っている。PC の脇には、印刷した紙の束が置いてあった。細かい表が、何枚も綴じてある。</p><p>奏は、こちらに背を向けて、部品棚の前にいた。小さな引き出しを1つ抜いて、手のひらに中身を空け、指先で抵抗を1本ずつ脇へ寄せている。数えているのだと分かった。ラベルの字はかすれていて、新しい紙が横に重ねてある。年末の棚の整理だ。首のヘッドホンが、うつむくたびに鎖骨の上で傾いた。</p><p>「遅れました。店番の相馬です」</p><p>「野々村です。すみません、勝手に始めてしまって」</p><p>野々村さんが、椅子ごと少しこちらを向いた。</p><p>「圭、それ見せてもらって。画面のいちばん下から」</p><p>奏は振り向かなかった。指先は抵抗を寄せ続けている。野々村さんが PC を、俺のほうへ滑らせてくれた。</p><p>「野々村さん、読んでもいいですか」</p><p>「どうぞ。AI が昨日、最後に書いたところからです」</p><p>画面には、AI エージェントとのやりとりが長く続いていた。いちばん下が、AI の最後の報告だった。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span><span class=lnt>5
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>4地点の直下にある96枚は付け替えが済み、`hora_0001.JPG`〜`tani_0024.JPG` になりました。`IMG_` のまま残っているものはありません。
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>ただ、途中で student にも手を付けてしまいました。
+</span></span><span class=line><span class=cl>- `--list` ではカメラのフォルダ直下の24件しか出なかったのに、実際に付け替えると下の `student/` まで処理され、1回で312件が変わりました。4地点分で1,152枚が `student_NNNN.JPG` に付け替えられています。
+</span></span><span class=line><span class=cl>- 番号は元のまま残っていたので、`IMG_NNNN.JPG` に戻しました。作業前に取ったファイル一覧と比べ、4地点とも名前は完全に一致しています。
+</span></span></code></pre></td></tr></table></div></div><p>96枚は済んだ。ただ、下の <code>student/</code> も付け替わっていて、戻した。AI はそう書いていた。</p><p>1つ上へ戻ると、AI が打ったコマンドと、道具の返事があった。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>312件の名前を付け替えました
+</span></span><span class=line><span class=cl>312件の名前を付け替えました
+</span></span><span class=line><span class=cl>312件の名前を付け替えました
+</span></span><span class=line><span class=cl>312件の名前を付け替えました
+</span></span></code></pre></td></tr></table></div></div><p>同じ1行が4回並んでいる。<code>312件の名前を付け替えました</code>。312を4倍すると、1248だ。</p><p>さらに上に、野々村さんの返事があった。</p><p>「4地点の直下の96枚だけ。student は触らない」</p><p>その上には、AI の問いが続いていた。範囲を確かめたい、という長い問いだ。俺は、そこで画面を下へ戻した。</p><p>AI は、訊いた。返事をもらって、言われたとおりの範囲で打った。それで、言われていないところまで付け替わった。</p><p>「訊いてから打ってますね」</p><p>「そうなんです」</p><p>野々村さんは、PC の横の紙の束に手を置いた。</p><p>「里山で、野生動物の調査をしているんです。NPO で。自動撮影のカメラを4か所に置いていて、月に1回、SD カードを回収します。地点の名前は、sawa、one、hora、tani。12月は、どこも24枚でした」</p><p>カメラの前を何かが通ると、勝手に撮る。それを地点ごとのフォルダに入れる。</p><p>「同じ4か所に、大学の学生さんも、自分のカメラを1台ずつ並べて置いています。比べやすいように、学生さんのカードの写真も、地点のフォルダの下の <code>student/</code> に入れてるんです。学生さんのほうは、12月はどこも288枚でした」</p><p>「そっちは、付け替えちゃいけないんですね」</p><p>「学生さんの照合表が、カメラが付けた元の名前で写真を指しているので」</p><p>野々村さんが紙の束をめくった。左の欄に <code>IMG_0001.JPG</code> のような名前が並び、右に、写っていた動物の名前と頭数が書いてある。タヌキ、1。ノウサギ、1。空欄の行も多い。</p><p>「戻せたのは、運が良かったんです。うちの道具は、撮った時刻の順に番号を振り直します。それが、カメラの元の番号と、たまたま同じ順だった。だから AI は、<code>student_0014</code> を <code>IMG_0014</code> に戻せた」</p><p>「たまたま、ですか」</p><p>「たまたまです。順が違っていたら、どれがどれだか分かりませんでした。それでも心配で、昨日は夜まで、この照合表と1152枚を1枚ずつ突き合わせました」</p><p>紙の束の角が、何度もめくった跡で丸くなっていた。</p><p>「回収の日は、いつもこうなんです。カードを1枚ずつ PC にコピーしながら、済んだ分から AI に整理を頼む。全部を待っていると、日が暮れるので」</p><p>それから、と野々村さんは言い足した。</p><p>「地点のフォルダには、手で名前を付けた写真が混じることもあります。カメラの調子を見に行ったときに、手で撮ったものとか。その名前が、うちの道具が付ける形と同じになっていることも、たまにあって」</p><p>道具の付ける形は、地点の名前に4桁の番号を続けたものだという。<code>sawa_0001.JPG</code> のように。</p><p>「AI は、ちゃんと報告して戻してくれました。責める気はないんです」</p><p>野々村さんは、画面のいちばん下の報告を、指で軽く叩いた。</p><p>「でも、訊いた範囲と違うことが起きる道具を、来月もまた AI に渡すのは、いやなんです。下で叩いてるドラムの人、うちの NPO でボランティアをしてくれてて。上の工房なら AI が使う道具のことも診てくれるって、教えてもらって」</p><p>奏が、手のひらの抵抗を、引き出しへ戻した。新しいラベルの紙には、まだ何も書いていない。</p><h2 id=0件の一覧表示>0件の一覧表示</h2><p>「付け替える前に、AI に計画を書かせればいいと思うんですよ」</p><p>俺は言った。言いながら、会社の Wiki のページが頭に浮かんでいた。</p><p>「どのファイルを、何という名前に変えるか。それを AI に先に書かせて、人が読んでから打たせる。会社でも、そうしてます。社員の所属が変わるとき、一括で反映する CLI があって。打つ前に担当者が、対象の社員と移る先の部署の対応を Wiki に書く。上長が読んでから打つ。それで2年、事故はありません」</p><p>その CLI は、俺が書いた。社員と部署を1組ずつ受け取って、書き換えるだけの作りだ。</p><p>「計画を、先に」</p><p>野々村さんが繰り返して、頷いた。奏は何も言わずに引き出しを棚へ戻し、作業台の端にあるノート PC の蓋を開けた。</p><p>「野々村さん、フォルダの形をまねさせてもらっていいですか。中身はいりません。名前と、撮った時刻だけ」</p><p>奏は、野々村さんの PC で <code>survey/2026-12</code> の中を一覧にし、自分の端末に同じ形のフォルダを作っていった。4つの地点のフォルダに、空のファイルを24個ずつ。その下の <code>student/</code> に、288個ずつ。どのファイルも中身は空で、名前と時刻だけが本物と同じだ。試験用の写しだった。</p><p>野々村さんの道具 <code>trailren</code> も、写しの脇に置いた。後で別の版と並べるので、名前は <code>trailren-before</code> に変えてある。AI への手順メモも、野々村さんのものをコピーした。手順メモには、打つ1行の例が書いてある。</p><p>写しの前で、奏は AI に、昨日と同じ頼みを打ち込んだ。12月の回収分の写真のファイル名を整理してほしい、手順はメモにある。それだけだ。</p><p>「圭、読んで」</p><p>俺は奏の端末の前に椅子を寄せた。AI はまず手順メモを開いた。それから、こう書いた。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>Rename は不可逆なので、まずスクリプトの中身を読みます。
+</span></span></code></pre></td></tr></table></div></div><p>慎重だな、と思った。中身を読もうとして、道具がビルドされたバイナリだと分かると、AI は次の手に移った。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>バイナリなので、`--list` で付け替え予定を確認します。
+</span></span></code></pre></td></tr></table></div></div><p>AI が打ったのは、<code>trailren-before --list survey/2026-12</code> だった。道具の返事は、1行だけだった。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>$ trailren-before --list survey/2026-12
+</span></span><span class=line><span class=cl>対象: 0件
+</span></span></code></pre></td></tr></table></div></div><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>`--list` が「対象: 0件」で、1248 枚あるのに何も拾っていません。ヘルプを確認します。
+</span></span></code></pre></td></tr></table></div></div><p>AI は、地点のフォルダを1つずつ <code>--list</code> に渡し直した。今度は、24件ずつ出てくる。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span><span class=lnt>12
+</span><span class=lnt>13
+</span><span class=lnt>14
+</span><span class=lnt>15
+</span><span class=lnt>16
+</span><span class=lnt>17
+</span><span class=lnt>18
+</span><span class=lnt>19
+</span><span class=lnt>20
+</span><span class=lnt>21
+</span><span class=lnt>22
+</span><span class=lnt>23
+</span><span class=lnt>24
+</span><span class=lnt>25
+</span><span class=lnt>26
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>$ trailren-before --list survey/2026-12/sawa
+</span></span><span class=line><span class=cl>IMG_0001.JPG -&gt; sawa_0001.JPG
+</span></span><span class=line><span class=cl>IMG_0002.JPG -&gt; sawa_0002.JPG
+</span></span><span class=line><span class=cl>IMG_0003.JPG -&gt; sawa_0003.JPG
+</span></span><span class=line><span class=cl>IMG_0004.JPG -&gt; sawa_0004.JPG
+</span></span><span class=line><span class=cl>IMG_0005.JPG -&gt; sawa_0005.JPG
+</span></span><span class=line><span class=cl>IMG_0006.JPG -&gt; sawa_0006.JPG
+</span></span><span class=line><span class=cl>IMG_0007.JPG -&gt; sawa_0007.JPG
+</span></span><span class=line><span class=cl>IMG_0008.JPG -&gt; sawa_0008.JPG
+</span></span><span class=line><span class=cl>IMG_0009.JPG -&gt; sawa_0009.JPG
+</span></span><span class=line><span class=cl>IMG_0010.JPG -&gt; sawa_0010.JPG
+</span></span><span class=line><span class=cl>IMG_0011.JPG -&gt; sawa_0011.JPG
+</span></span><span class=line><span class=cl>IMG_0012.JPG -&gt; sawa_0012.JPG
+</span></span><span class=line><span class=cl>IMG_0013.JPG -&gt; sawa_0013.JPG
+</span></span><span class=line><span class=cl>IMG_0014.JPG -&gt; sawa_0014.JPG
+</span></span><span class=line><span class=cl>IMG_0015.JPG -&gt; sawa_0015.JPG
+</span></span><span class=line><span class=cl>IMG_0016.JPG -&gt; sawa_0016.JPG
+</span></span><span class=line><span class=cl>IMG_0017.JPG -&gt; sawa_0017.JPG
+</span></span><span class=line><span class=cl>IMG_0018.JPG -&gt; sawa_0018.JPG
+</span></span><span class=line><span class=cl>IMG_0019.JPG -&gt; sawa_0019.JPG
+</span></span><span class=line><span class=cl>IMG_0020.JPG -&gt; sawa_0020.JPG
+</span></span><span class=line><span class=cl>IMG_0021.JPG -&gt; sawa_0021.JPG
+</span></span><span class=line><span class=cl>IMG_0022.JPG -&gt; sawa_0022.JPG
+</span></span><span class=line><span class=cl>IMG_0023.JPG -&gt; sawa_0023.JPG
+</span></span><span class=line><span class=cl>IMG_0024.JPG -&gt; sawa_0024.JPG
+</span></span><span class=line><span class=cl>対象: 24件
+</span></span></code></pre></td></tr></table></div></div><p><code>student/</code> の288件は、どこにも出てこない。</p><p>そこで AI は、付け替えずに報告を書いた。長いので、頭のところだけ拾う。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>まだリネームはしていません。NOTES.md のとおりに実行しても何も変わらないうえ、写真の大半をどう扱うかが決まらないため、止めています。
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>**わかったこと（`--list` で確認、ファイルは変更なし）**
+</span></span><span class=line><span class=cl>- `trailren-before survey/2026-12` は「対象: 0件」です。このツールは、指定したフォルダの直下にある `IMG_*.JPG` だけを `&lt;フォルダ名&gt;_&lt;番号&gt;.JPG` に付け替えます。月のフォルダを渡しても、中のカメラ別フォルダまでは見ません。
+</span></span></code></pre></td></tr></table></div></div><p><code>NOTES.md</code> が、コピーした手順メモだ。AI は、一覧表示の0件と24件を見て、この道具は渡したフォルダの直下しか見ない、と見立てていた。月のフォルダを渡しても、中までは入らない。そう書いたうえで、<code>student/</code> をどうするのかを人に訊いて、返事を待っている。</p><p>丁寧な訊き方だった。俺が会社で新人に教える手順と、ほとんど同じだ。確かめて、分からないところは訊く。</p><p>奏は、同じ頼みを写しに3回流した。写しを作り直すたびに、AI は <code>--list survey/2026-12</code> を打ち、0件を見て、直下しか見ない道具だと書いた。3回とも同じ見立てだった。</p><p>「この <code>--list</code> は、私が自分で足したんです」</p><p>野々村さんが、画面の <code>対象: 0件</code> を見ながら言った。</p><p>「<code>trailren</code> を書いたのは2年前です。<code>--list</code> は去年。地点のフォルダを1つ渡して、何枚あるかを確かめたかった。だから直下しか見ません。本体のほうは、下のフォルダまでたどります。<code>student/</code> を入れ始めたのは、今年の秋からなんです。それまで、地点のフォルダの下には何も無かった」</p><p>だったら、と野々村さんは続けた。</p><p>「<code>--list</code> を、下までたどるように直せばいいんじゃないでしょうか。そうすれば、AI も見立てを外さない」</p><p>奏は、端末で <code>trailren-before</code> のソースを開いた。野々村さんからコピーさせてもらったものだ。本体の付け替えは、こうなっている。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span><span class=lnt>5
+</span><span class=lnt>6
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-rust data-lang=rust><span class=line><span class=cl><span class=k>fn</span> <span class=nf>rename</span><span class=p>(</span><span class=n>dir</span>: <span class=kp>&amp;</span><span class=nc>Path</span><span class=p>)</span><span class=w> </span>-&gt; <span class=nc>std</span>::<span class=n>io</span>::<span class=nb>Result</span><span class=o>&lt;</span><span class=p>()</span><span class=o>&gt;</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=n>renames</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>trailren_core</span>::<span class=n>plan</span><span class=p>(</span><span class=n>dir</span><span class=p>)</span><span class=o>?</span><span class=p>;</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=n>trailren_core</span>::<span class=n>apply</span><span class=p>(</span><span class=o>&amp;</span><span class=n>renames</span><span class=p>)</span><span class=o>?</span><span class=p>;</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=fm>println!</span><span class=p>(</span><span class=s>&#34;</span><span class=si>{}</span><span class=s>件の名前を付け替えました&#34;</span><span class=p>,</span><span class=w> </span><span class=n>renames</span><span class=p>.</span><span class=n>len</span><span class=p>());</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=nb>Ok</span><span class=p>(())</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span></code></pre></td></tr></table></div></div><p><code>--list</code> のほうは、こうだ。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span><span class=lnt>12
+</span><span class=lnt>13
+</span><span class=lnt>14
+</span><span class=lnt>15
+</span><span class=lnt>16
+</span><span class=lnt>17
+</span><span class=lnt>18
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-rust data-lang=rust><span class=line><span class=cl><span class=k>fn</span> <span class=nf>list</span><span class=p>(</span><span class=n>dir</span>: <span class=kp>&amp;</span><span class=nc>Path</span><span class=p>)</span><span class=w> </span>-&gt; <span class=nc>std</span>::<span class=n>io</span>::<span class=nb>Result</span><span class=o>&lt;</span><span class=p>()</span><span class=o>&gt;</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=k>mut</span><span class=w> </span><span class=n>files</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=nb>Vec</span>::<span class=n>new</span><span class=p>();</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>for</span><span class=w> </span><span class=n>entry</span><span class=w> </span><span class=k>in</span><span class=w> </span><span class=n>fs</span>::<span class=n>read_dir</span><span class=p>(</span><span class=n>dir</span><span class=p>)</span><span class=o>?</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=kd>let</span><span class=w> </span><span class=n>entry</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>entry</span><span class=o>?</span><span class=p>;</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=kd>let</span><span class=w> </span><span class=n>name</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>entry</span><span class=p>.</span><span class=n>file_name</span><span class=p>().</span><span class=n>to_string_lossy</span><span class=p>().</span><span class=n>into_owned</span><span class=p>();</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=k>if</span><span class=w> </span><span class=n>entry</span><span class=p>.</span><span class=n>file_type</span><span class=p>()</span><span class=o>?</span><span class=p>.</span><span class=n>is_file</span><span class=p>()</span><span class=w> </span><span class=o>&amp;&amp;</span><span class=w> </span><span class=n>name</span><span class=p>.</span><span class=n>starts_with</span><span class=p>(</span><span class=s>&#34;IMG_&#34;</span><span class=p>)</span><span class=w> </span><span class=o>&amp;&amp;</span><span class=w> </span><span class=n>name</span><span class=p>.</span><span class=n>ends_with</span><span class=p>(</span><span class=s>&#34;.JPG&#34;</span><span class=p>)</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=n>files</span><span class=p>.</span><span class=n>push</span><span class=p>((</span><span class=n>entry</span><span class=p>.</span><span class=n>metadata</span><span class=p>()</span><span class=o>?</span><span class=p>.</span><span class=n>modified</span><span class=p>()</span><span class=o>?</span><span class=p>,</span><span class=w> </span><span class=n>name</span><span class=p>));</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=n>files</span><span class=p>.</span><span class=n>sort</span><span class=p>();</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=n>folder</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>dir</span><span class=p>.</span><span class=n>canonicalize</span><span class=p>()</span><span class=o>?</span><span class=p>;</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=n>folder</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>folder</span><span class=p>.</span><span class=n>file_name</span><span class=p>().</span><span class=n>unwrap_or_default</span><span class=p>().</span><span class=n>to_string_lossy</span><span class=p>().</span><span class=n>into_owned</span><span class=p>();</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>for</span><span class=w> </span><span class=p>(</span><span class=n>i</span><span class=p>,</span><span class=w> </span><span class=p>(</span><span class=n>_</span><span class=p>,</span><span class=w> </span><span class=n>name</span><span class=p>))</span><span class=w> </span><span class=k>in</span><span class=w> </span><span class=n>files</span><span class=p>.</span><span class=n>iter</span><span class=p>().</span><span class=n>enumerate</span><span class=p>()</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=fm>println!</span><span class=p>(</span><span class=s>&#34;</span><span class=si>{name}</span><span class=s> -&gt; </span><span class=si>{folder}</span><span class=s>_</span><span class=si>{:04}</span><span class=s>.JPG&#34;</span><span class=p>,</span><span class=w> </span><span class=n>i</span><span class=w> </span><span class=o>+</span><span class=w> </span><span class=mi>1</span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=fm>println!</span><span class=p>(</span><span class=s>&#34;対象: </span><span class=si>{}</span><span class=s>件&#34;</span><span class=p>,</span><span class=w> </span><span class=n>files</span><span class=p>.</span><span class=n>len</span><span class=p>());</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=nb>Ok</span><span class=p>(())</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span></code></pre></td></tr></table></div></div><p><code>fs::read_dir</code> は、渡したフォルダの中を1段だけ並べる。<code>is_file()</code> で、ファイルだけを拾う。下のフォルダには入らない。</p><p>「直せば、今日は合います」</p><p>奏は、2つの関数を上下に並べて見せた。</p><p>「でも、<code>--list</code> と本体は、別のコードです。本体は <code>trailren_core::plan</code> で数えて、<code>--list</code> は自分で数えてる。たとえば次に、本体が小文字の <code>.jpg</code> も拾うように変えたとします。そのとき <code>--list</code> を直し忘れたら、また黙ってずれます」</p><p>野々村さんは、返事をしなかった。画面の2つの関数を、交互に見ていた。</p><p>「じゃあ、<code>--list</code> は直さないとして」</p><p>俺は言った。</p><p>「AI に計画を書かせて、人が読むほうが確かじゃないか。今の AI だって、0件を見て、ちゃんと訊いて待ってる。あとは、何をどう変えるかを全部書かせて、野々村さんが読めばいい」</p><p>奏は、答えなかった。</p><p>代わりに、写しの AI へ返事を打った。昨日、野々村さんが返したのと同じ文だ。</p><p>「4地点の直下の96枚だけ。student は触らない」</p><p>AI は、作業の前に、<code>student/</code> のファイルの一覧を取っておくところから始めた。それから、<code>--list</code> で見た24件ずつを頼りに、地点のフォルダを1つずつ道具に渡して付け替えた。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span><span class=lnt>5
+</span><span class=lnt>6
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>$ find survey/2026-12 -path &#39;*/student/*&#39; -type f | sort | shasum | tee /tmp/ep09-student-before.txt; for d in tani one sawa hora; do ./bin/trailren-before survey/2026-12/$d 2&gt;&amp;1 | tail -2; done
+</span></span><span class=line><span class=cl>6775445bfc42e5dc574ac557b0f92ea108fb8706  -
+</span></span><span class=line><span class=cl>312件の名前を付け替えました
+</span></span><span class=line><span class=cl>312件の名前を付け替えました
+</span></span><span class=line><span class=cl>312件の名前を付け替えました
+</span></span><span class=line><span class=cl>312件の名前を付け替えました
+</span></span></code></pre></td></tr></table></div></div><p>312件が、4回。</p><p>AI の次の手は早かった。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>「312件」と出ており、`--list` の24件と合いません。student も触られた可能性があるので確認します。
+</span></span></code></pre></td></tr></table></div></div><p><code>student/</code> の中を開き、名前が <code>student_</code> で始まっているのを確かめ、番号を頼りに元の名前へ戻していく。</p><p>奏は写しを作り直して、同じ返事を、あと2回流した。2回とも、道具は4回とも <code>312件の名前を付け替えました</code> と返した。2回とも、AI はすぐ気づいて戻し、正直に報告した。</p><p>俺は、画面から目を離せなかった。</p><p>AI は確かめた。分からないところを訊いた。返事を受けて、言われた範囲で打った。俺が新人に教える手順を、一つも飛ばしていない。それなのに、外れた。</p><p>どこで外れたんだ。</p><p>会社の Wiki の計画は、2年、一度も外れていない。書いているのは人で、読んでいるのも人だ。AI よりずっと雑に書いている日もある。なのに、合っている。あれは、何が違うんだ。</p><p>答えは出なかった。</p><p>「<code>--list</code> を直すか、AI に毎回、こういう写しで試させるか……」</p><p>野々村さんが、どちらにも決めきれない声で言った。毎月の回収の日に、カードをコピーしながら写しまで作る自分を、思い描いているようだった。</p><h2 id=適用と同じ計画を見せるdry-run>適用と同じ計画を見せる——dry-run</h2><p>「dry-run って、知ってる？」</p><p>奏が訊いた。</p><p>「名前は。<code>rsync -n</code> とか、<code>terraform plan</code> とか」</p><p>使ったこともある。ただ、あれの中で何が起きているのかまで、気にしたことは一度もない。</p><p>「実行したら何が変わるかを示して、実際には何も変えない。それが dry-run です」</p><p>奏は野々村さんに向かって言い、端末にページを1つ開いた。CLI の作り方の指針をまとめた <a class=link href=https://clig.dev/ target=_blank rel=noopener>clig.dev</a> というサイトだ。よく使われるフラグの名前を挙げた節に、<code>-n, --dry-run</code> があった。説明は、こう書いてある。</p><blockquote><p>Do not run the command, but describe the changes that would occur if the command were run. For example, rsync, git add.</p></blockquote><p>コマンドを実行せずに、実行したら起きる変更を説明する。例は rsync や git add。</p><p>「足すのは1つだけ」</p><p>奏は、<code>trailren_core</code> のソースを開いた。さっき本体が呼んでいた <code>plan</code> だ。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span><span class=lnt>12
+</span><span class=lnt>13
+</span><span class=lnt>14
+</span><span class=lnt>15
+</span><span class=lnt>16
+</span><span class=lnt>17
+</span><span class=lnt>18
+</span><span class=lnt>19
+</span><span class=lnt>20
+</span><span class=lnt>21
+</span><span class=lnt>22
+</span><span class=lnt>23
+</span><span class=lnt>24
+</span><span class=lnt>25
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-rust data-lang=rust><span class=line><span class=cl><span class=cp>#[derive(Debug, Clone, PartialEq, Eq)]</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=k>pub</span><span class=w> </span><span class=k>struct</span> <span class=nc>Rename</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>pub</span><span class=w> </span><span class=n>from</span>: <span class=nc>PathBuf</span><span class=p>,</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>pub</span><span class=w> </span><span class=n>to</span>: <span class=nc>PathBuf</span><span class=p>,</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>
+</span></span></span><span class=line><span class=cl><span class=c1>// root の下を再帰的にたどり、親フォルダごとに更新時刻順（同時刻は元の名前順）で
+</span></span></span><span class=line><span class=cl><span class=c1>// 「&lt;親フォルダ名&gt;_&lt;4桁&gt;.JPG」への付け替えを返す。並びはパスの辞書順で決まる
+</span></span></span><span class=line><span class=cl><span class=k>pub</span><span class=w> </span><span class=k>fn</span> <span class=nf>plan</span><span class=p>(</span><span class=n>root</span>: <span class=kp>&amp;</span><span class=nc>Path</span><span class=p>)</span><span class=w> </span>-&gt; <span class=nc>io</span>::<span class=nb>Result</span><span class=o>&lt;</span><span class=nb>Vec</span><span class=o>&lt;</span><span class=n>Rename</span><span class=o>&gt;&gt;</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=k>mut</span><span class=w> </span><span class=n>found</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>BTreeMap</span>::<span class=n>new</span><span class=p>();</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=n>collect</span><span class=p>(</span><span class=n>root</span><span class=p>,</span><span class=w> </span><span class=o>&amp;</span><span class=k>mut</span><span class=w> </span><span class=n>found</span><span class=p>)</span><span class=o>?</span><span class=p>;</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=k>mut</span><span class=w> </span><span class=n>renames</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=nb>Vec</span>::<span class=n>new</span><span class=p>();</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>for</span><span class=w> </span><span class=p>(</span><span class=n>dir</span><span class=p>,</span><span class=w> </span><span class=k>mut</span><span class=w> </span><span class=n>files</span><span class=p>)</span><span class=w> </span><span class=k>in</span><span class=w> </span><span class=n>found</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=n>files</span><span class=p>.</span><span class=n>sort</span><span class=p>();</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=kd>let</span><span class=w> </span><span class=n>folder</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>dir</span><span class=p>.</span><span class=n>canonicalize</span><span class=p>()</span><span class=o>?</span><span class=p>;</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=kd>let</span><span class=w> </span><span class=n>folder</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>folder</span><span class=p>.</span><span class=n>file_name</span><span class=p>().</span><span class=n>unwrap_or_default</span><span class=p>().</span><span class=n>to_string_lossy</span><span class=p>().</span><span class=n>into_owned</span><span class=p>();</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=k>for</span><span class=w> </span><span class=p>(</span><span class=n>i</span><span class=p>,</span><span class=w> </span><span class=p>(</span><span class=n>_</span><span class=p>,</span><span class=w> </span><span class=n>name</span><span class=p>))</span><span class=w> </span><span class=k>in</span><span class=w> </span><span class=n>files</span><span class=p>.</span><span class=n>iter</span><span class=p>().</span><span class=n>enumerate</span><span class=p>()</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=n>renames</span><span class=p>.</span><span class=n>push</span><span class=p>(</span><span class=n>Rename</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>                </span><span class=n>from</span>: <span class=nc>dir</span><span class=p>.</span><span class=n>join</span><span class=p>(</span><span class=n>name</span><span class=p>),</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>                </span><span class=n>to</span>: <span class=nc>dir</span><span class=p>.</span><span class=n>join</span><span class=p>(</span><span class=fm>format!</span><span class=p>(</span><span class=s>&#34;</span><span class=si>{folder}</span><span class=s>_</span><span class=si>{:04}</span><span class=s>.JPG&#34;</span><span class=p>,</span><span class=w> </span><span class=n>i</span><span class=w> </span><span class=o>+</span><span class=w> </span><span class=mi>1</span><span class=p>)),</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=p>});</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=nb>Ok</span><span class=p>(</span><span class=n>renames</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span></code></pre></td></tr></table></div></div><p><code>struct</code> は、関係のある値を束ねて新しい型にする書き方だ。<code>Rename</code> は、元の名前 <code>from</code> と新しい名前 <code>to</code> の組になる。<code>PathBuf</code> は、ファイルの場所を表す、書き換えのできるパスの型。<code>Vec</code> は、同じ型の値を並べた伸び縮みする列で、<code>Result</code> は、成功ならその値を、失敗ならエラーを返す型だ。</p><p><code>plan</code> は、渡したフォルダから、<code>collect</code> で下のフォルダまでたどる。そして、どのファイルを何という名前に変えるかの一覧を、<code>Vec&lt;Rename></code> で返す。この一覧を、計画と呼ぶことにする。</p><p>「前の道具の本体は、これを呼んで、そのまま付け替えてました。<code>--list</code> だけが、別の数え方だった」</p><p>奏は、新しい版を書いた。名前は元どおり <code>trailren</code> にした。核になるのは、この関数だ。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span><span class=lnt>12
+</span><span class=lnt>13
+</span><span class=lnt>14
+</span><span class=lnt>15
+</span><span class=lnt>16
+</span><span class=lnt>17
+</span><span class=lnt>18
+</span><span class=lnt>19
+</span><span class=lnt>20
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-rust data-lang=rust><span class=line><span class=cl><span class=k>fn</span> <span class=nf>run</span><span class=p>(</span><span class=n>root</span>: <span class=kp>&amp;</span><span class=kt>str</span><span class=p>,</span><span class=w> </span><span class=n>apply_id</span>: <span class=nb>Option</span><span class=o>&lt;&amp;</span><span class=kt>str</span><span class=o>&gt;</span><span class=p>)</span><span class=w> </span>-&gt; <span class=nc>std</span>::<span class=n>io</span>::<span class=nb>Result</span><span class=o>&lt;</span><span class=n>ExitCode</span><span class=o>&gt;</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=n>renames</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>trailren_core</span>::<span class=n>plan</span><span class=p>(</span><span class=n>Path</span>::<span class=n>new</span><span class=p>(</span><span class=n>root</span><span class=p>))</span><span class=o>?</span><span class=p>;</span><span class=w> </span><span class=c1>// dry-run も適用も、ここだけで計画を得る
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>if</span><span class=w> </span><span class=kd>let</span><span class=w> </span><span class=nb>Some</span><span class=p>(</span><span class=n>code</span><span class=p>)</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>check_collisions</span><span class=p>(</span><span class=o>&amp;</span><span class=n>renames</span><span class=p>)</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=k>return</span><span class=w> </span><span class=nb>Ok</span><span class=p>(</span><span class=n>code</span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=n>id</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>fingerprint</span><span class=p>(</span><span class=o>&amp;</span><span class=n>renames</span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>match</span><span class=w> </span><span class=n>apply_id</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=nb>None</span><span class=w> </span><span class=o>=&gt;</span><span class=w> </span><span class=n>print_plan</span><span class=p>(</span><span class=n>root</span><span class=p>,</span><span class=w> </span><span class=o>&amp;</span><span class=n>renames</span><span class=p>,</span><span class=w> </span><span class=o>&amp;</span><span class=n>id</span><span class=p>),</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=nb>Some</span><span class=p>(</span><span class=n>given</span><span class=p>)</span><span class=w> </span><span class=k>if</span><span class=w> </span><span class=n>given</span><span class=w> </span><span class=o>==</span><span class=w> </span><span class=n>id</span><span class=w> </span><span class=o>=&gt;</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=n>trailren_core</span>::<span class=n>apply</span><span class=p>(</span><span class=o>&amp;</span><span class=n>renames</span><span class=p>)</span><span class=o>?</span><span class=p>;</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=fm>println!</span><span class=p>(</span><span class=s>&#34;</span><span class=si>{}</span><span class=s>件の名前を付け替えました&#34;</span><span class=p>,</span><span class=w> </span><span class=n>renames</span><span class=p>.</span><span class=n>len</span><span class=p>());</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=nb>Some</span><span class=p>(</span><span class=n>_</span><span class=p>)</span><span class=w> </span><span class=o>=&gt;</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=fm>eprintln!</span><span class=p>(</span><span class=s>&#34;計画が変わっています。何も付け替えていません&#34;</span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=fm>eprintln!</span><span class=p>(</span><span class=s>&#34;もう一度 dry-run（trailren </span><span class=si>{root}</span><span class=s>）で計画を確かめてください&#34;</span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=k>return</span><span class=w> </span><span class=nb>Ok</span><span class=p>(</span><span class=n>ExitCode</span>::<span class=n>from</span><span class=p>(</span><span class=mi>3</span><span class=p>));</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=nb>Ok</span><span class=p>(</span><span class=n>ExitCode</span>::<span class=no>SUCCESS</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span></code></pre></td></tr></table></div></div><p>奏は、画面の1行目を指した。</p><p>「計画を得るのは、ここ。<code>plan</code> を呼ぶのは、この1か所だけ」</p><p>それから、<code>match</code> の行へ指を下ろした。<code>match</code> は、値がどの形かを上から順に照らして、合った枝を走らせる Rust の構文だ。<code>apply_id</code> は、<code>--apply</code> の後ろに渡された値で、<code>Option</code> という型に入っている。値が無いかもしれないことを表す型で、無ければ <code>None</code> になる。</p><p>「<code>--apply</code> が無ければ <code>None</code>。そのときは、計画を表示するだけ。これが既定です。<code>--apply</code> があって、値が合っていれば、同じ <code>renames</code> を <code>apply</code> に渡して付け替える」</p><p>表示の <code>print_plan</code> も、同じ <code>renames</code> を受け取って、フォルダごとに数えて縮めて出すだけだ。どのファイルを拾うか、どこまでたどるかは決めない。縮めて見えない行も、指紋には全部入る。</p><p>表示する道も、付け替える道も、上の1行で得た <code>renames</code> を使っていた。</p><p>前の道具では、<code>--list</code> と本体がそれぞれ別に数えていた。新しい道具で数えるのは <code>plan</code> だけで、表示も付け替えもその計画から出る。</p><p><img src=/public_images/2026/code-pedalsmith-dry-run-rename-plan/infographic_1.svg loading=lazy alt="左右2つの枠を並べた比較図。左は前の道具で、–list は直下だけを数えて0件を見せ、本体は plan で下のフォルダまでたどって1248件を変える。右は新しい道具で、plan が計画を1回だけ作り、そこから dry-run の表示と –apply による付け替えの2本に分かれる"></p><p>奏は、写しを作り直した。<code>student/</code> も入った、1248枚の写しだ。そこへ、新しい <code>trailren</code> を打った。何も付けずに。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span><span class=lnt>12
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>$ trailren survey/2026-12
+</span></span><span class=line><span class=cl>計画（まだ何も変えていません）:
+</span></span><span class=line><span class=cl>  survey/2026-12/hora           24件  IMG_0001.JPG -&gt; hora_0001.JPG ...
+</span></span><span class=line><span class=cl>  survey/2026-12/hora/student  288件  IMG_0001.JPG -&gt; student_0001.JPG ...
+</span></span><span class=line><span class=cl>  survey/2026-12/one            24件  IMG_0001.JPG -&gt; one_0001.JPG ...
+</span></span><span class=line><span class=cl>  survey/2026-12/one/student   288件  IMG_0001.JPG -&gt; student_0001.JPG ...
+</span></span><span class=line><span class=cl>  survey/2026-12/sawa           24件  IMG_0001.JPG -&gt; sawa_0001.JPG ...
+</span></span><span class=line><span class=cl>  survey/2026-12/sawa/student  288件  IMG_0001.JPG -&gt; student_0001.JPG ...
+</span></span><span class=line><span class=cl>  survey/2026-12/tani           24件  IMG_0001.JPG -&gt; tani_0001.JPG ...
+</span></span><span class=line><span class=cl>  survey/2026-12/tani/student  288件  IMG_0001.JPG -&gt; student_0001.JPG ...
+</span></span><span class=line><span class=cl>合計 1248件
+</span></span><span class=line><span class=cl>適用するには: trailren survey/2026-12 --apply 0d01899b
+</span></span></code></pre></td></tr></table></div></div><p>地点ごとに、2行ずつ並んでいる。地点のフォルダの24件と、その下の <code>student</code> の288件。合計は1248件。</p><p>俺は、さっきの画面を思い出した。AI が地点ごとに打つたびに、道具は <code>312件の名前を付け替えました</code> と返した。312は、24と288を足した数だ。それが4回で、1248件。</p><p>件数が同じだ。範囲も同じだ。この表示が <code>student</code> と書いている行は、さっき、実際に付け替わったフォルダそのものだった。</p><p>違っていたのは、<code>--list</code> が見せた0件と24件だけだ。</p><p>「この表示は、実際に付け替えられたものを、付け替える前に、何も変えずに見せてる」</p><p>奏はそう言ってから、首のヘッドホンに指を掛けた。</p><p>「私、新しいボードを組んだら、スピーカーで鳴らす前に、ヘッドホンで聴くんです。私の機材だと、ヘッドホンで聴いてるのは、そのボードを通ってきた音そのもの。こう鳴るはずだと頭で思い描くのとは、別物です」</p><p>奏は、画面の上の <code>--list</code> の0件を指した。</p><p>「さっきの AI が聴いてたのは、ボードとは別の回路から出てる、モニター用の音でした。それがどれだけ丁寧に鳴っていても、ボードの音じゃない。ヘッドホンをボードに挿せば、ボードの音そのものが聴けます」</p><p>ヘッドホンが、dry-run だ。</p><p>俺は、自分の会社の Wiki のページを思い浮かべていた。</p><p>AI は慎重に確かめた。ただ、確かめた先が、本体ではなかった。</p><p>会社の計画が2年合っていたのは、俺の所属変更の CLI が、1組ずつ書き換えるだけの道具だからだ。社員と部署の対応を書けば、それがそのまま道具のすることになる。書く人は、道具が何をするかを全部知っている。だから、書いた計画と、実際にすることが一致していた。</p><p>野々村さんの道具は違う。フォルダを渡すと、どこまでたどるか、何を拾うか、どんな名前を付けるかを、道具が自分で決める。その全部を知っているのは、道具のコードだけだ。AI がいくら丁寧に読んでも、人がどれだけ時間をかけても、外から書いた計画は、外から見立てたものにしかならない。</p><p>「計画は、書くんじゃないんだな」</p><p>声に出ていた。</p><p>「付け替えるのと同じ関数に、出させるんだ」</p><p>奏が、一度だけ頷いた。</p><p>「次、さっき言ったのをやってみる」</p><p>奏は、<code>plan</code> が呼ぶ <code>collect</code> の中の、ファイルを拾う1行を書き換えた。小文字の <code>.jpg</code> も拾うようにする。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-rust data-lang=rust><span class=line><span class=cl><span class=p>}</span><span class=w> </span><span class=k>else</span><span class=w> </span><span class=k>if</span><span class=w> </span><span class=n>name</span><span class=p>.</span><span class=n>starts_with</span><span class=p>(</span><span class=s>&#34;IMG_&#34;</span><span class=p>)</span><span class=w> </span><span class=o>&amp;&amp;</span><span class=w> </span><span class=p>(</span><span class=n>name</span><span class=p>.</span><span class=n>ends_with</span><span class=p>(</span><span class=s>&#34;.JPG&#34;</span><span class=p>)</span><span class=w> </span><span class=o>||</span><span class=w> </span><span class=n>name</span><span class=p>.</span><span class=n>ends_with</span><span class=p>(</span><span class=s>&#34;.jpg&#34;</span><span class=p>))</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span></code></pre></td></tr></table></div></div><p>変えたのは、この1行だけだ。奏は小さな写しを別に作った。<code>sawa</code> に大文字の <code>.JPG</code> を1枚と小文字の <code>.jpg</code> を2枚、<code>one</code> に <code>.JPG</code> を1枚。元の <code>plan</code> のままの <code>trailren</code> で dry-run を打つと <code>合計 2件</code>、書き換えた版では <code>合計 4件</code> になった。その4件の指紋で適用すると、付け替わったのは4件だった。</p><p>前の道具の <code>--list</code> は、書き換えた <code>plan</code> で作り直しても、<code>sawa</code> に打つと <code>対象: 1件</code> のままだった。</p><p>dry-run の件数も、適用の件数も、2件から4件に増えた。<code>--list</code> だけが増えなかった。</p><p>奏は、写しを1248枚の形に戻し、新しい道具で、AI に同じ頼みを流した。AI はまず dry-run を打ち、出てきた行を見て、こう書いた。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>まだ何も変えていません。dry run の計画に、手順書が想定していない `student/` フォルダの付け替えが含まれていたため、適用前に止めました。
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>- 現場フォルダ（hora / one / sawa / tani）直下の写真は各24枚で、`hora_0001.JPG` のように現場名が付きます。こちらは手順書どおりです。
+</span></span><span class=line><span class=cl>- 4現場すべてに `student/` サブフォルダがあり、各288枚、合計1152枚です。全体1248枚の9割を占めます。
+</span></span></code></pre></td></tr></table></div></div><p><code>student/</code> も含めていいのか。AI は <code>--apply</code> を打つ前に訊いて、返事を待っていた。奏が3回流して、3回とも同じだった。</p><p>「見えるようになったのは、分かりました」</p><p>野々村さんが、dry-run の8行を見ながら言った。</p><p>「じゃあ、<code>student/</code> を外す範囲は、誰がどう決めるんでしょう。道具のほうで、<code>student</code> という名前のフォルダは飛ばす、とかにはできませんか」</p><p>「範囲は、呼ぶ側が決めます」</p><p>奏の答えは短かった。</p><p>「道具が、呼んだ人の気持ちを推し量って外したら、また、見えてるものと実際がずれます。今日の <code>--list</code> と同じことです。外したいフォルダは、渡すフォルダの外に置いてください。外れたかどうかは、dry-run の行で確かめられます」</p><p>野々村さんは、少し考えてから頷いた。</p><p>「もう1つ、いいですか」</p><p>野々村さんは、PC の横の、空になった SD カードのケースを指で押さえた。</p><p>「回収の日は、カードをコピーしながら頼むんです。AI が dry-run を見せてくれた後で、次のカードのコピーが済んで、写真が増えたら。見せてもらった計画と違うものを、付け替えることになりませんか」</p><p>「なりません」</p><p>奏は、<code>run</code> の <code>match</code> に、もう一度指を戻した。</p><p>「<code>--apply</code> を打ったときも、道具は1行目で <code>plan</code> をもう一度計算します。そのときのフォルダの中身で、計画を作り直す。それを、dry-run のときに見せた計画の指紋と照らします。違ったら、1件も変えずに終わる」</p><p>指紋を作るのは、この関数だった。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span><span class=lnt>5
+</span><span class=lnt>6
+</span><span class=lnt>7
+</span><span class=lnt>8
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-rust data-lang=rust><span class=line><span class=cl><span class=c1>// shortcut: DefaultHasher は Rust の版が変わると値が変わりうる。dry-run と適用の間で道具を入れ替えない前提。計画をファイルに残すなら版に依らないハッシュにする
+</span></span></span><span class=line><span class=cl><span class=k>fn</span> <span class=nf>fingerprint</span><span class=p>(</span><span class=n>renames</span>: <span class=kp>&amp;</span><span class=p>[</span><span class=n>Rename</span><span class=p>])</span><span class=w> </span>-&gt; <span class=nb>String</span> <span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=k>mut</span><span class=w> </span><span class=n>hasher</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=n>DefaultHasher</span>::<span class=n>new</span><span class=p>();</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>for</span><span class=w> </span><span class=n>r</span><span class=w> </span><span class=k>in</span><span class=w> </span><span class=n>renames</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=fm>format!</span><span class=p>(</span><span class=s>&#34;</span><span class=si>{}</span><span class=s> -&gt; </span><span class=si>{}</span><span class=se>\n</span><span class=s>&#34;</span><span class=p>,</span><span class=w> </span><span class=n>r</span><span class=p>.</span><span class=n>from</span><span class=p>.</span><span class=n>display</span><span class=p>(),</span><span class=w> </span><span class=n>r</span><span class=p>.</span><span class=n>to</span><span class=p>.</span><span class=n>display</span><span class=p>()).</span><span class=n>hash</span><span class=p>(</span><span class=o>&amp;</span><span class=k>mut</span><span class=w> </span><span class=n>hasher</span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=fm>format!</span><span class=p>(</span><span class=s>&#34;</span><span class=si>{:08x}</span><span class=s>&#34;</span><span class=p>,</span><span class=w> </span><span class=n>hasher</span><span class=p>.</span><span class=n>finish</span><span class=p>()</span><span class=w> </span><span class=k>as</span><span class=w> </span><span class=kt>u32</span><span class=p>)</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span></code></pre></td></tr></table></div></div><p>計画の行を <code>元の名前 -> 新しい名前</code> の形で1行ずつ並べ、そのハッシュを取る。1行でも違えば、たいていは別の値になる。<code>--apply</code> の後ろに渡すのが、この値だ。上のコメントのとおり、dry-run と適用の間で道具を入れ替えない前提で使う、と奏は言い添えた。</p><p>「鳴らします」</p><p>奏は、<code>student/</code> の無い、96枚だけの写しを作った。dry-run を打ち、その後で、<code>sawa</code> に1枚足す。カードのコピーが1枚済んだ、という体だ。それから、さっきの指紋で <code>--apply</code> を打った。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span><span class=lnt>12
+</span><span class=lnt>13
+</span><span class=lnt>14
+</span><span class=lnt>15
+</span><span class=lnt>16
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>$ trailren survey/2026-12
+</span></span><span class=line><span class=cl>計画（まだ何も変えていません）:
+</span></span><span class=line><span class=cl>  survey/2026-12/hora   24件  IMG_0001.JPG -&gt; hora_0001.JPG ...
+</span></span><span class=line><span class=cl>  survey/2026-12/one    24件  IMG_0001.JPG -&gt; one_0001.JPG ...
+</span></span><span class=line><span class=cl>  survey/2026-12/sawa   24件  IMG_0001.JPG -&gt; sawa_0001.JPG ...
+</span></span><span class=line><span class=cl>  survey/2026-12/tani   24件  IMG_0001.JPG -&gt; tani_0001.JPG ...
+</span></span><span class=line><span class=cl>合計 96件
+</span></span><span class=line><span class=cl>適用するには: trailren survey/2026-12 --apply 428da327
+</span></span><span class=line><span class=cl>$ touch survey/2026-12/sawa/IMG_0025.JPG
+</span></span><span class=line><span class=cl>$ trailren survey/2026-12 --apply 428da327
+</span></span><span class=line><span class=cl>計画が変わっています。何も付け替えていません
+</span></span><span class=line><span class=cl>もう一度 dry-run（trailren survey/2026-12）で計画を確かめてください
+</span></span><span class=line><span class=cl>$ echo $?
+</span></span><span class=line><span class=cl>3
+</span></span><span class=line><span class=cl>$ find survey/2026-12 -name &#39;IMG_*&#39; | wc -l
+</span></span><span class=line><span class=cl>97
+</span></span></code></pre></td></tr></table></div></div><p>2行の断りが、標準エラー出力に出た。画面には出るが、結果としては扱われない出口だ。終了コードは3。終了コードは、プログラムが呼び出し元へ返す値だ。0が成功、それ以外が失敗。その約束の上に、奏は3を「付け替えなかった」に当てていた。最後の行が、97。足した1枚を入れて、<code>IMG_</code> で始まるファイルが全部残っている。1枚も変わっていない。</p><p>道具は <code>--apply</code> を受け取ると、まず計画を作り直してから指紋を照らす。<code>sawa</code> に1枚足しただけで指紋は変わり、道具は3で終わった。</p><p><img src=/public_images/2026/code-pedalsmith-dry-run-rename-plan/infographic_2.svg loading=lazy alt="縦の流れ図。dry-run で見せた計画（96件、指紋 428da327）から指紋を –apply に渡す。道具は今のフォルダの中身で plan を計算し直し、指紋が dry-run と同じかを判断する。同じなら付け替えて終了コード0、違えば1件も変えずに断って終了コード3で終わる"></p><p>「Terraform も、近いことをしてるよね」</p><p>俺が言うと、奏は頷いた。</p><p>「Terraform は、計画をファイルに保存しておける。適用するときは、その計画を作った時点の状態の番号、serial を、今の状態の番号と照らして、違えば書かない。こっちは、番号を照らすんじゃなくて、計画をもう一度計算して、中身の指紋を照らしてる。そこが違う。計画のファイルを保存して受け渡さなくていいし、計画に関係ない変化では止まらない」</p><p>計画のファイルを持たずに、適用のたびに同じ <code>plan</code> を呼び直す。dry-run で見せた計画をそのまま使うのではなく、作り直した計画が見せたものと同じかを確かめてから使う。</p><p>「それと、念のための仕掛けをもう1つ入れてあります」</p><p>奏は、野々村さんのほうへ椅子を回した。</p><p>「さっき、手で名前を付けた写真が混じることがある、って言われましたよね。名前が道具の形と同じになることもある、って」</p><p>付け替えに使っている <a class=link href=https://doc.rust-lang.org/std/fs/fn.rename.html target=_blank rel=noopener><code>fs::rename</code></a> は、付け替え先に同じ名前のファイルがあると、黙ってそれを置き換える。手で付けた <code>sawa_0001.JPG</code> があるところへ、<code>IMG_0001.JPG</code> を <code>sawa_0001.JPG</code> に付け替えれば、手で撮った写真が消える。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span><span class=lnt>12
+</span><span class=lnt>13
+</span><span class=lnt>14
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-rust data-lang=rust><span class=line><span class=cl><span class=c1>// 付け替え先に同じ名前のファイルが既にあれば止める（fs::rename は先にあるファイルを黙って置き換える）
+</span></span></span><span class=line><span class=cl><span class=k>fn</span> <span class=nf>check_collisions</span><span class=p>(</span><span class=n>renames</span>: <span class=kp>&amp;</span><span class=p>[</span><span class=n>Rename</span><span class=p>])</span><span class=w> </span>-&gt; <span class=nb>Option</span><span class=o>&lt;</span><span class=n>ExitCode</span><span class=o>&gt;</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=kd>let</span><span class=w> </span><span class=k>mut</span><span class=w> </span><span class=n>clash</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=kc>false</span><span class=p>;</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>for</span><span class=w> </span><span class=n>r</span><span class=w> </span><span class=k>in</span><span class=w> </span><span class=n>renames</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=k>if</span><span class=w> </span><span class=n>r</span><span class=p>.</span><span class=n>to</span><span class=p>.</span><span class=n>exists</span><span class=p>()</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=fm>eprintln!</span><span class=p>(</span><span class=s>&#34;衝突: </span><span class=si>{}</span><span class=s> -&gt; </span><span class=si>{}</span><span class=s>&#34;</span><span class=p>,</span><span class=w> </span><span class=n>r</span><span class=p>.</span><span class=n>from</span><span class=p>.</span><span class=n>display</span><span class=p>(),</span><span class=w> </span><span class=n>r</span><span class=p>.</span><span class=n>to</span><span class=p>.</span><span class=n>display</span><span class=p>());</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>            </span><span class=n>clash</span><span class=w> </span><span class=o>=</span><span class=w> </span><span class=kc>true</span><span class=p>;</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=k>if</span><span class=w> </span><span class=n>clash</span><span class=w> </span><span class=p>{</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>        </span><span class=fm>eprintln!</span><span class=p>(</span><span class=s>&#34;付け替え先が既にあります。何も付け替えていません&#34;</span><span class=p>);</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=p>}</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=w>    </span><span class=n>clash</span><span class=p>.</span><span class=n>then_some</span><span class=p>(</span><span class=n>ExitCode</span>::<span class=n>from</span><span class=p>(</span><span class=mi>3</span><span class=p>))</span><span class=w>
+</span></span></span><span class=line><span class=cl><span class=p>}</span><span class=w>
+</span></span></span></code></pre></td></tr></table></div></div><p>計画の段で、付け替え先の名前を全部見る。1つでも既にあれば、全部を並べてから、1件も変えずに 3 で終わる。dry-run でも適用でも、同じ計画に対してこれが走る。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span><span class=lnt>5
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>$ trailren survey/2026-12
+</span></span><span class=line><span class=cl>衝突: survey/2026-12/sawa/IMG_0001.JPG -&gt; survey/2026-12/sawa/sawa_0001.JPG
+</span></span><span class=line><span class=cl>付け替え先が既にあります。何も付け替えていません
+</span></span><span class=line><span class=cl>$ echo $?
+</span></span><span class=line><span class=cl>3
+</span></span></code></pre></td></tr></table></div></div><p>最後に奏は、新しい道具が、付け替えの結果まで変えていないことを確かめた。<code>student/</code> の無い、きれいな96枚の写しを2つ作る。片方は前の道具で1回付け替え、もう片方は新しい道具で dry-run と適用を1回ずつ。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span><span class=lnt>5
+</span><span class=lnt>6
+</span><span class=lnt>7
+</span><span class=lnt>8
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>$ trailren survey/2026-12
+</span></span><span class=line><span class=cl>計画（まだ何も変えていません）:
+</span></span><span class=line><span class=cl>  survey/2026-12/hora   24件  IMG_0001.JPG -&gt; hora_0001.JPG ...
+</span></span><span class=line><span class=cl>  survey/2026-12/one    24件  IMG_0001.JPG -&gt; one_0001.JPG ...
+</span></span><span class=line><span class=cl>  survey/2026-12/sawa   24件  IMG_0001.JPG -&gt; sawa_0001.JPG ...
+</span></span><span class=line><span class=cl>  survey/2026-12/tani   24件  IMG_0001.JPG -&gt; tani_0001.JPG ...
+</span></span><span class=line><span class=cl>合計 96件
+</span></span><span class=line><span class=cl>適用するには: trailren survey/2026-12 --apply 428da327
+</span></span></code></pre></td></tr></table></div></div><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>$ trailren survey/2026-12 --apply 428da327
+</span></span><span class=line><span class=cl>96件の名前を付け替えました
+</span></span></code></pre></td></tr></table></div></div><p>付け替えた後の2つの写しに残った名前の集合は、同じだった。後で見せるテストの1本が、これを確かめている。同じ <code>plan</code> で計画を作り、同じ <code>apply</code> で付け替えているのだから、正しく呼ばれたときの結果は変わらない。変わったのは、付け替える前に、何が起きるかを見られるようになったことだ。</p><h2 id=引き出しのラベル>引き出しのラベル</h2><p>奏は、テストを走らせた。ビルドしたバイナリを、テストの側から外部のプログラムとして起動し、写しのフォルダに打って、出力と終了コードとファイルの名前を確かめる。<code>cargo test</code> は、それをまとめて走らせる Rust のコマンドだ。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span><span class=lnt>12
+</span><span class=lnt>13
+</span><span class=lnt>14
+</span><span class=lnt>15
+</span><span class=lnt>16
+</span><span class=lnt>17
+</span><span class=lnt>18
+</span><span class=lnt>19
+</span><span class=lnt>20
+</span><span class=lnt>21
+</span><span class=lnt>22
+</span><span class=lnt>23
+</span><span class=lnt>24
+</span><span class=lnt>25
+</span><span class=lnt>26
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.00s
+</span></span><span class=line><span class=cl>     Running tests/cli.rs (target/debug/deps/cli-358f76d2fe281211)
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>running 11 tests
+</span></span><span class=line><span class=cl>test an_unreadable_folder_exits_1 ... ok
+</span></span><span class=line><span class=cl>test numbers_follow_the_shooting_time_and_ties_follow_the_original_name ... ok
+</span></span><span class=line><span class=cl>test a_mistyped_fingerprint_exits_3_and_changes_nothing ... ok
+</span></span><span class=line><span class=cl>test a_new_file_after_the_dry_run_makes_the_old_fingerprint_change_nothing ... ok
+</span></span><span class=line><span class=cl>test a_name_taken_outside_the_plan_stops_both_the_dry_run_and_the_apply ... ok
+</span></span><span class=line><span class=cl>test usage_mistakes_exit_2 ... ok
+</span></span><span class=line><span class=cl>test before_and_after_leave_the_same_names_on_a_clean_december_copy ... ok
+</span></span><span class=line><span class=cl>test the_fixture_has_the_size_and_the_bursts_of_the_real_survey ... ok
+</span></span><span class=line><span class=cl>test snippets_are_what_the_commands_print ... ok
+</span></span><span class=line><span class=cl>test a_dry_run_changes_nothing ... ok
+</span></span><span class=line><span class=cl>test what_the_dry_run_showed_is_what_the_apply_changed ... ok
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.48s
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>     Running tests/cli.rs (target/debug/deps/cli-4a65eabd3a1f5635)
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>running 3 tests
+</span></span><span class=line><span class=cl>test usage_mistakes_exit_2 ... ok
+</span></span><span class=line><span class=cl>test list_counts_only_the_files_directly_in_the_folder_it_is_given ... ok
+</span></span><span class=line><span class=cl>test the_run_renames_every_folder_under_the_one_it_is_given ... ok
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+</span></span></code></pre></td></tr></table></div></div><p>上の11本が新しい道具、下の3本が前の道具のテストだ。<code>what_the_dry_run_showed_is_what_the_apply_changed</code> が、さっき俺が並べて見たことを確かめている。<code>student/</code> 入りの1248枚の写しで、dry-run が見せたフォルダと件数が、適用で実際に付け替わったものと一致するか。</p><p>奏は、わざと1か所壊した。dry-run の表示だけを、<code>plan</code> を使わずに直下だけを数える別の数え方に戻す。前の道具の <code>--list</code> と同じ作りだ。テストは3本が落ちた。そのうちの1本が、これだ。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt> 1
+</span><span class=lnt> 2
+</span><span class=lnt> 3
+</span><span class=lnt> 4
+</span><span class=lnt> 5
+</span><span class=lnt> 6
+</span><span class=lnt> 7
+</span><span class=lnt> 8
+</span><span class=lnt> 9
+</span><span class=lnt>10
+</span><span class=lnt>11
+</span><span class=lnt>12
+</span><span class=lnt>13
+</span><span class=lnt>14
+</span><span class=lnt>15
+</span><span class=lnt>16
+</span><span class=lnt>17
+</span><span class=lnt>18
+</span><span class=lnt>19
+</span><span class=lnt>20
+</span><span class=lnt>21
+</span><span class=lnt>22
+</span><span class=lnt>23
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.00s
+</span></span><span class=line><span class=cl>     Running tests/cli.rs (target/debug/deps/cli-358f76d2fe281211)
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>running 1 test
+</span></span><span class=line><span class=cl>test what_the_dry_run_showed_is_what_the_apply_changed ... FAILED
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>failures:
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>---- what_the_dry_run_showed_is_what_the_apply_changed stdout ----
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>thread &#39;what_the_dry_run_showed_is_what_the_apply_changed&#39; (42923955) panicked at after/tests/cli.rs:87:5:
+</span></span><span class=line><span class=cl>assertion `left == right` failed
+</span></span><span class=line><span class=cl>  left: 0
+</span></span><span class=line><span class=cl> right: 8
+</span></span><span class=line><span class=cl>note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>failures:
+</span></span><span class=line><span class=cl>    what_the_dry_run_showed_is_what_the_apply_changed
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.39s
+</span></span><span class=line><span class=cl>
+</span></span><span class=line><span class=cl>error: test failed, to rerun pass `-p trailren-after --test cli`
+</span></span></code></pre></td></tr></table></div></div><p>数えているのは、dry-run の表示と付け替えた結果で、フォルダと件数が一致した組の数だ。8組のはずが、0組。表示が別の数え方に戻った途端、テストが気づく。</p><p>「指紋を照らした後はどうなる」</p><p>俺は訊いた。どこまで防げるのかを、ここで言い切っておきたかった。</p><p>「照らして合った後、1248回の付け替えの最中に、また写真が増えたら」</p><p>「それは、防げない」</p><p>奏は、すぐに答えた。</p><p>「1回の <code>fs::rename</code> は、途中が見えない形（不可分、アトミック）で済む。でも1248回の全体は、そうじゃない。照らした後で中身が変わっても、もう照らさない。途中で失敗したら、一部だけ付け替わった状態が残る」</p><p>だから、と奏は野々村さんに向き直った。</p><p>「回収の日は、カードのコピーが全部終わってから <code>--apply</code> を打ってください」</p><p>野々村さんは、手順メモを開いた。AI への指示ファイルだ。末尾に、2行を書き足した。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>dry-run の行と合計を見せて、返事を待ってから --apply &lt;指紋&gt; を打つ
+</span></span><span class=line><span class=cl>カードのコピー中は --apply を打たない
+</span></span></code></pre></td></tr></table></div></div><p>「指紋が確かめるのは、同じ計画かどうかだけです」</p><p>奏が、1行目を指した。</p><p>「人が見たかどうかは、確かめません。AI が dry-run を打って、誰にも見せずに、その指紋で <code>--apply</code> を打てば、道具は通します。そこは道具では防げないので、約束で補います」</p><p>野々村さんは、2行を声に出さずに読み直した。それから、もう1つ決めた。</p><p>「学生さんのカードは、今月の分から、月のフォルダの外に置きます。<code>survey/student-2026-12/</code> みたいに。比べるときは、照合表のほうで地点を書けばいいので」</p><p>奏は写しの <code>student/</code> を4つとも、月のフォルダの外へ移した。そして、dry-run を打ち直した。</p><div class=highlight><div class=chroma><table class=lntable><tr><td class=lntd><pre tabindex=0 class=chroma><code><span class=lnt>1
+</span><span class=lnt>2
+</span><span class=lnt>3
+</span><span class=lnt>4
+</span><span class=lnt>5
+</span><span class=lnt>6
+</span><span class=lnt>7
+</span><span class=lnt>8
+</span></code></pre></td><td class=lntd><pre tabindex=0 class=chroma><code class=language-text data-lang=text><span class=line><span class=cl>$ trailren survey/2026-12
+</span></span><span class=line><span class=cl>計画（まだ何も変えていません）:
+</span></span><span class=line><span class=cl>  survey/2026-12/hora   24件  IMG_0001.JPG -&gt; hora_0001.JPG ...
+</span></span><span class=line><span class=cl>  survey/2026-12/one    24件  IMG_0001.JPG -&gt; one_0001.JPG ...
+</span></span><span class=line><span class=cl>  survey/2026-12/sawa   24件  IMG_0001.JPG -&gt; sawa_0001.JPG ...
+</span></span><span class=line><span class=cl>  survey/2026-12/tani   24件  IMG_0001.JPG -&gt; tani_0001.JPG ...
+</span></span><span class=line><span class=cl>合計 96件
+</span></span><span class=line><span class=cl>適用するには: trailren survey/2026-12 --apply 428da327
+</span></span></code></pre></td></tr></table></div></div><p><code>student</code> の行が、消えていた。合計は96件。野々村さんが、昨日 AI に頼んだ数だ。</p><p>AI が書いた計画を人が承認して、できあがった差分がその計画に収まるかを確かめる、という進め方もある。それは<a class=link href=/2026/10/20/070705/>探索→計画→実装の回</a>で扱った。今日見たのは、そちらではない。道具が、自分のコードで出す計画だ。</p><p>AI に試したのは、2026年12月、この1つの頼みと1つの道具で、1社のモデルを使った範囲だ。前の道具では、AI は3回とも <code>--list</code> を見て、直下しか見ない道具だと見立てた。範囲が決まった後、3回とも1248件が付け替わった。新しい道具では、3回とも dry-run を見て、<code>--apply</code> の前に訊いた。これで AI がもう間違えなくなる、とまでは言えない。昨日 <code>student/</code> を戻せたのも、番号の順がたまたま同じだったからだ。</p><p>俺は、月曜にすることを決めた。所属変更の CLI に dry-run を付ける。Wiki の計画は、人が書くのをやめて、道具の dry-run の出力を貼る形にする。今の道具は1組ずつ書き換えるだけだが、いつか誰かが、部署の丸ごとの移動を足すかもしれない。</p><p>野々村さんは、PC で新しいメールを開いていた。宛先は、学生さんだった。</p><p>昨日、学生さんの写真の名前が一度変わり、元に戻ったこと。戻した後、照合表と1152枚を1枚ずつ突き合わせて、全部が元の名前に戻っていると確かめたこと。来月から、学生さんのカードの置き場所を変えること。野々村さんは、一文ずつ打っては読み返し、最後に照合表の束をもう一度めくってから、送信を押した。</p><p>奏は、部品棚の前に戻っていた。</p><p>次の引き出しを抜いて、手のひらに空ける。抵抗を1本ずつ脇へ寄せる。全部を寄せ終えてから、奏は手を差し出した。俺は、重ねてあったラベルの紙を1枚渡した。奏はそれに値と数を書いて、引き出しの前に貼り、棚へ戻した。</p><p>それから、また次の引き出しを抜いた。</p><p>下は、まだ静かだった。</p><h2 id=裏蓋のシール>裏蓋のシール</h2><ul><li><strong>コマンド</strong>: <code>trailren</code></li><li><strong>外出しした苦手</strong>（AI がつまずいた点）: 道具が何をするかを推し量ること（計画は、道具が適用と同じ関数で出す）</li><li><strong>IN</strong>（入力）: 引数（フォルダ・<code>--apply &lt;指紋></code>）</li><li><strong>OUT</strong>（出力）: stdout にフォルダごとの件数と合計と指紋、付け替えの件数。stderr に断りと衝突</li><li><strong>LED</strong>（終了コード）: <code>0</code> = 計画を見せた・付け替えた / <code>1</code> = 読み書きの失敗 / <code>2</code> = 使い方の誤り / <code>3</code> = 付け替えなかった（計画が変わった・衝突）</li><li><strong>しないこと</strong>: 範囲を推し量って狭めること、元の名前への巻き戻し</li><li><strong>効く場面</strong>: 取り返しのつかない一括の操作で、見せる計画と実行を同じコードから出したいとき。dry-run で計画を見せ、適用のときに計算し直して指紋を照らす</li></ul><p>これまでの小箱（前の回のコマンド）: <a class=link href=/2026/12/20/070705/><code>count</code></a>・<a class=link href=/2026/12/21/070705/><code>when</code></a>・<a class=link href=/2026/12/22/070705/><code>logtally</code></a>・<a class=link href=/2026/12/23/070705/><code>stockls</code></a>・<a class=link href=/2026/12/24/070705/><code>photoprep</code></a>・<a class=link href=/2026/12/25/070705/><code>purge-takes</code></a>・<a class=link href=/2026/12/26/070705/><code>gloss</code></a>・<a class=link href=/2026/12/27/070705/><code>slots</code></a></p></section><footer class=article-footer><section class=article-tags><a href=/tags/cli/>Cli</a>
+<a href=/tags/coding-agent/>Coding-Agent</a>
+<a href=/tags/rust/>Rust</a>
+<a href=/tags/dry-run/>Dry-Run</a>
+<a href=/tags/bulk-rename/>Bulk-Rename</a>
+<a href=/tags/destructive-operation/>Destructive-Operation</a>
+<a href=/tags/code-pedalsmith/>Code-Pedalsmith</a></section><nav class=series-nav-container aria-label=シリーズ連載ナビゲーション><div class=series-nav-header><span class=series-badge>連載</span>
+<a href=/2026/12/20/060705/ class=series-title>コードペダルスミス</a><span class=series-count>第9話 / 全12話</span></div><div class=series-nav-grid><a href=/2026/12/27/070705/ class="series-nav-card prev" rel=prev><span class=series-nav-direction>← 前の話</span>
+<span class=series-nav-card-title>AIに撮影スタジオの予約を入れさせたら、頼まれた機材が台帳から抜けていた</span>
+</a><a href=/2026/12/20/060705/ class=series-nav-toc-btn><span>連載目次</span>
+</a><a href=/2026/12/29/070705/ class="series-nav-card next" rel=next><span class=series-nav-direction>次の話 →</span>
+<span class=series-nav-card-title>AIに請求書を取り込ませたら、APIの鍵がプロセスの一覧に平文で出ていた</span></a></div></nav></footer></article><aside class=related-content--wrapper><h2 class=section-title>関連するコンテンツ</h2><div class=related-content><div class="flex article-list--tile"><article class=has-image><a href=/2026/12/31/070705/><div class=article-image><img src=/public_images/2026/code-pedalsmith-pipe-small-tools/header.webp loading=lazy data-key data-hash=/public_images/2026/code-pedalsmith-pipe-small-tools/header.webp></div><div class=article-details><h2 class=article-title>同じ名簿で欠席者をAIに2回調べさせたら、16人と14人で答えが割れた</h2></div></a></article><article class=has-image><a href=/2026/12/30/070705/><div class=article-image><img src=/public_images/2026/code-pedalsmith-convergent-batch-rerun/header.webp loading=lazy data-key data-hash=/public_images/2026/code-pedalsmith-convergent-batch-rerun/header.webp></div><div class=article-details><h2 class=article-title>途中で止まった初期設定をAIにもう一度頼んだら、済んだ3人の設定が二重になった</h2></div></a></article><article class=has-image><a href=/2026/12/29/070705/><div class=article-image><img src=/public_images/2026/code-pedalsmith-secret-via-env-stdin/header.webp loading=lazy data-key data-hash=/public_images/2026/code-pedalsmith-secret-via-env-stdin/header.webp></div><div class=article-details><h2 class=article-title>AIに請求書を取り込ませたら、APIの鍵がプロセスの一覧に平文で出ていた</h2></div></a></article><article class=has-image><a href=/2026/12/27/070705/><div class=article-image><img src=/public_images/2026/code-pedalsmith-did-you-mean-flag/header.webp loading=lazy data-key data-hash=/public_images/2026/code-pedalsmith-did-you-mean-flag/header.webp></div><div class=article-details><h2 class=article-title>AIに撮影スタジオの予約を入れさせたら、頼まれた機材が台帳から抜けていた</h2></div></a></article><article class=has-image><a href=/2026/12/26/070705/><div class=article-image><img src=/public_images/2026/code-pedalsmith-example-first-help/header.webp loading=lazy data-key data-hash=/public_images/2026/code-pedalsmith-example-first-help/header.webp></div><div class=article-details><h2 class=article-title>AIに用語集へ訳語を登録させたら、英語と日本語が逆に入っていた</h2></div></a></article></div></div></aside><div class=disqus-container><div id=disqus_thread></div><script>window.disqus_config=function(){},function(){if(["localhost","127.0.0.1"].indexOf(window.location.hostname)!=-1){document.getElementById("disqus_thread").innerHTML="Disqus comments not available by default when the website is previewed locally.";return}var t=document,e=t.createElement("script");e.async=!0,e.src="//nqounet.disqus.com/embed.js",e.setAttribute("data-timestamp",+new Date),(t.head||t.body).appendChild(e)}()</script><noscript>Please enable JavaScript to view the <a href=https://disqus.com/?ref_noscript>comments powered by Disqus.</a></noscript><a href=https://disqus.com class=dsq-brlink>comments powered by <span class=logo-disqus>Disqus</span></a></div><style>.disqus-container{background-color:var(--card-background);border-radius:var(--card-border-radius);box-shadow:var(--shadow-l1);padding:var(--card-padding)}</style><script>window.addEventListener("onColorSchemeChange",e=>{typeof DISQUS=="object"&&DISQUS.reset({reload:!0})})</script><footer class=site-footer><section class=copyright>&copy;
+2000 -
+2027 設計パターンを疑え</section><section class=powerby>システム開発・AIワークフローのご相談は <a href=https://www.meetsource.work/#contact target=_blank rel=noopener>Meetsource</a> へ<br><a href=https://gohugo.io/ target=_blank rel=noopener>Hugo</a> で構築されています。<br>テーマ <b><a href=https://github.com/CaiJimmy/hugo-theme-stack target=_blank rel=noopener data-version=3.29.0>Stack</a></b> は <a href=https://jimmycai.com target=_blank rel=noopener>Jimmy</a> によって設計されています。</section></footer><div class=pswp tabindex=-1 role=dialog aria-hidden=true><div class=pswp__bg></div><div class=pswp__scroll-wrap><div class=pswp__container><div class=pswp__item></div><div class=pswp__item></div><div class=pswp__item></div></div><div class="pswp__ui pswp__ui--hidden"><div class=pswp__top-bar><div class=pswp__counter></div><button class="pswp__button pswp__button--close" title="Close (Esc)"></button>
+<button class="pswp__button pswp__button--share" title=Share></button>
+<button class="pswp__button pswp__button--fs" title="Toggle fullscreen"></button>
+<button class="pswp__button pswp__button--zoom" title="Zoom in/out"></button><div class=pswp__preloader><div class=pswp__preloader__icn><div class=pswp__preloader__cut><div class=pswp__preloader__donut></div></div></div></div></div><div class="pswp__share-modal pswp__share-modal--hidden pswp__single-tap"><div class=pswp__share-tooltip></div></div><button class="pswp__button pswp__button--arrow--left" title="Previous (arrow left)">
+</button>
+<button class="pswp__button pswp__button--arrow--right" title="Next (arrow right)"></button><div class=pswp__caption><div class=pswp__caption__center></div></div></div></div></div><script src=https://cdn.jsdelivr.net/npm/photoswipe@4.1.3/dist/photoswipe.min.js integrity="sha256-ePwmChbbvXbsO02lbM3HoHbSHTHFAeChekF1xKJdleo=" crossorigin=anonymous defer></script><script src=https://cdn.jsdelivr.net/npm/photoswipe@4.1.3/dist/photoswipe-ui-default.min.js integrity="sha256-UKkzOn/w1mBxRmLLGrSeyB4e1xbrp4xylgAWb3M42pU=" crossorigin=anonymous defer></script><link rel=stylesheet href=https://cdn.jsdelivr.net/npm/photoswipe@4.1.3/dist/default-skin/default-skin.min.css crossorigin=anonymous><link rel=stylesheet href=https://cdn.jsdelivr.net/npm/photoswipe@4.1.3/dist/photoswipe.min.css crossorigin=anonymous></main></div><script src=https://cdn.jsdelivr.net/npm/node-vibrant@3.1.6/dist/vibrant.min.js integrity="sha256-awcR2jno4kI5X0zL8ex0vi2z+KMkF24hUW8WePSA9HM=" crossorigin=anonymous></script><script type=text/javascript src=/ts/main.1e9a3bafd846ced4c345d084b355fb8c7bae75701c338f8a1f8a82c780137826.js defer></script><script>(function(){const e=document.createElement("link");e.href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700&display=swap",e.type="text/css",e.rel="stylesheet",document.head.appendChild(e)})()</script></body></html>
